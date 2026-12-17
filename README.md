@@ -1,6 +1,6 @@
 # Cockpit Skills
 
-**Flight plans for your coding agents.** The skills and workflows for [Cockpit](https://github.com/chrishumboldt/cockpit), the desktop app by Renegade Studios for running coding agents side by side.
+**Flight plans for your coding agents.** The skills and workflows for [Cockpit](https://github.com/renegade-studios/cockpit), the desktop app by Renegade Studios for running coding agents side by side.
 
 Give it an idea or a bug. Your agents question it, plan it, build it test-first, review it and merge it, and you sign off at the moments that matter: the spec, the split into work, and the ship.
 
@@ -15,7 +15,7 @@ No issue tracker and no pull requests. Work lives in your repo as a backlog, one
 
 ## Quick start
 
-1. **Install.** In Cockpit, open **Skills** or **Workflows** and click **Install Cockpit Skills**. Already have other packages? Use **Install from GitHub** with `https://github.com/chrishumboldt/cockpit-skills`.
+1. **Install.** In Cockpit, open **Skills** or **Workflows** and click **Install Cockpit Skills**. Already have other packages? Use **Install from GitHub** with `https://github.com/renegade-studios/cockpit-skills`.
 2. **Crew it.** Cockpit asks which of your agents fill the four roles (below).
 3. **Check the repo is airworthy.** In any session, ask "is this repo ready for Cockpit's workflows?". The `airworthy` skill finds your test commands, checks your branch takes a push, and proposes a short section for your `CLAUDE.md` or `AGENTS.md`.
 4. **Fly.** Type `/cockpit:workflow:idea-2-backlog`, `/cockpit:workflow:idea-2-shipped` or `/cockpit:workflow:bug-2-shipped` in a session, press Enter, and say what you want in the Start run card.
