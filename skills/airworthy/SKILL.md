@@ -41,7 +41,7 @@ Show the user the section you would add to the agent docs the repo already uses 
 - Runs land on `<branch>`.
 ```
 
-Write it when they agree, with their changes. Commit it on the current branch only when they ask.
+Write it when they agree, with their changes. Commit it on the current branch only when they ask, with what `sh <this skill's folder>/../backlog-items/backlog.sh signoff` prints added to `git commit` (`--signoff` when the project signs off its commits, else nothing).
 
 ## 5. Say what's left
 One line each for what you couldn't check, and what the user still has to do (a protected branch, a missing test runner).

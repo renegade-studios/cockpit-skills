@@ -77,7 +77,9 @@ steps:
         # Given the run folder, it also renumbers the tickets in it and claims the items for the run.
         if [ -n "$folder" ]; then sh "$backlog" add "$base" --land --run "$folder"; else sh "$backlog" add "$base" --land; fi
         git checkout -q --detach "origin/$base"
-        git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
+        # Signs off when the commits on the base are.
+        signoff=$(sh "$backlog" signoff "$base")
+        git merge --no-ff --no-edit $signoff -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
         if git push -q origin "HEAD:$base"; then break; fi
         [ "$try" = 3 ] && exit 1
@@ -146,6 +148,8 @@ steps:
         # Merges without committing so a numbered file the lane adds beside one with the same number (two 0040- ADRs with different slugs, which git merges without a conflict) counts as a conflict too.
         run: |-
           sh -c '
+          backlog=$2/skills/backlog-items/backlog.sh
+          [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
           # Merge without committing, so a conflict aborts and leaves the worktree clean.
           git merge --no-ff --no-commit "$1" || { git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
           # Files the run branch added since the lane forked, to compare the new files of the lane against.
@@ -157,10 +161,11 @@ steps:
             git diff --name-only --diff-filter=A "$base" HEAD -- "$(dirname "$f")/$n*"
           done)
           [ -z "$clash" ] || { echo "Numbered files clash: $clash"; git merge --abort; exit 1; }
-          # Commit the merge; a failed commit aborts it.
-          git rev-parse -q --verify MERGE_HEAD >/dev/null && { git commit -q --no-edit --no-verify || { git merge --abort; exit 1; }; }
+          # Commit the merge, signed off when the commits on the base are; a failed commit aborts it.
+          signoff=$(sh "$backlog" signoff "$3")
+          git rev-parse -q --verify MERGE_HEAD >/dev/null && { git commit -q $signoff --no-edit --no-verify || { git merge --abort; exit 1; }; }
           exit 0
-          ' sh {{item.branch}}
+          ' sh {{item.branch}} {{package.folder}} {{run.base}}
         on_stop: git merge --abort
         on:
           FAIL: { to: implement, max: 1 }
@@ -215,7 +220,9 @@ steps:
       for try in 1 2 3; do
         git fetch -q origin "$base"
         git checkout -q --detach "origin/$base"
-        git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
+        # Signs off when the commits on the base are.
+        signoff=$(sh "$backlog" signoff "$base")
+        git merge --no-ff --no-edit $signoff -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
         # Refuses duplicate backlog numbers in the merged tree, then marks the picked items done. It pushes nothing: the merge and the marks go in the one push below.
         sh "$backlog" done "$folder"

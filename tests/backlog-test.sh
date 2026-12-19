@@ -148,7 +148,8 @@ command_of() {
       print substr($0, bi + 1)
     }' "$repo/workflows/$1.yaml" |
     sed -e 's/{{package\.folder}}/"$COCKPIT_PACKAGE_FOLDER"/g' -e 's/{{run\.folder}}/"$COCKPIT_RUN_FOLDER"/g' \
-        -e 's/{{run\.branch}}/"$COCKPIT_RUN_BRANCH"/g' -e 's/{{run\.base}}/"$COCKPIT_RUN_BASE"/g'
+        -e 's/{{run\.branch}}/"$COCKPIT_RUN_BRANCH"/g' -e 's/{{run\.base}}/"$COCKPIT_RUN_BASE"/g' \
+        -e 's/{{item\.branch}}/"$COCKPIT_RUN_BRANCH"/g'
 }
 # step <checkout> <workflow> <step key> <run|on_stop> <run branch> <run folder> [package folder]
 # Sets out (the step's log) and returns its exit code.
@@ -581,7 +582,7 @@ echo "# House checks" > "$other/skills/house-checks/SKILL.md"
 git -C "$A" checkout -q -b cockpit/rP origin/main
 mkdir -p "$W/d" && mkitem "$W/d/004-mine.md" 004 mine ready Mine
 bl "$A" add main --run "$W/runs/rP" "$W/d/004-mine.md"
-for s in "idea-2-backlog land run" "idea-2-shipped add-items run" "idea-2-shipped land run" "idea-2-shipped release run" \
+for s in "bug-2-shipped land run" "backlog-2-shipped merge run" "idea-2-shipped merge run" "idea-2-backlog land run" "idea-2-shipped add-items run" "idea-2-shipped land run" "idea-2-shipped release run" \
   "idea-2-shipped land on_stop" "backlog-2-shipped land run" "backlog-2-shipped release run" "backlog-2-shipped land on_stop"; do
   set -- $s
   if step "$A" "$1" "$2" "$3" cockpit/rP "$W/runs/rP" "$other"; then no "$1 $2 $3 without backlog.sh fails"; continue; fi
@@ -614,6 +615,76 @@ ready=$(printf '%s\n' "$out" | awk -F '\t' '$2 == "ready" { print $1; exit }')
 f=$(cd "$repo/docs/backlog" && ls "$ready"-*.md)
 bl "$A" claim main "$W/runs/rE" "$ready"
 check "a claim changes only status and claim" same "$(onbase "docs/backlog/$f" | grep -v '^claim: ' | sed 's/^status: building$/status: ready/')" "$(cat "$repo/docs/backlog/$f")"
+
+# ---------------------------------------------------------------------------------------------
+echo "# commits are signed off only where the base's are"
+says() { bl "$1" signoff $2; check "$3" same "$out" "$4"; }
+work() { echo "$2" > "$1/src/$2.txt" && git -C "$1" add -A && git -C "$1" commit -q -m "$2" $3; }
+fresh
+says "$A" main "an unsigned base: nothing" ""
+git -C "$A" checkout -q -b cockpit/rN
+work "$A" mine -s
+says "$A" "" "a commit of the run itself doesn't count" ""
+git -C "$A" checkout -q main
+git -C "$A" commit -q --allow-empty -m "Bump a package" -m "Signed-off-by: dependabot[bot] <support@github.com>" && git -C "$A" push -q origin main
+says "$A" main "a bot's sign-off doesn't count" ""
+work "$A" signed -s && git -C "$A" push -q origin main
+says "$A" main "one signed commit is enough" --signoff
+git -C "$A" checkout -q -b cockpit/rS
+work "$A" later
+says "$A" "" "without a base, the history it is built on" --signoff
+says "$A" gone "a base that isn't there falls back to that too" --signoff
+git -C "$A" checkout -q main
+n=0; while [ $n -lt 49 ]; do n=$((n + 1)); git -C "$A" commit -q --allow-empty -m "Plain $n"; done
+git -C "$A" push -q origin main
+says "$A" main "the 50th commit back still counts" --signoff
+git -C "$A" commit -q --allow-empty -m "Plain 50" && git -C "$A" push -q origin main
+says "$A" main "the 51st doesn't" ""
+
+# The commits only the package writes, in every repo of the worlds given: hash, subject, author, sign-offs.
+package_commits() {
+  for d in "$@"; do for g in "$d/remote.git" "$d/A/.git" "$d/B/.git"; do
+    git --git-dir="$g" log --branches --remotes --format='%H%x09%s%x09%an <%ae>%x09%(trailers:key=Signed-off-by,valueonly,separator=%x2C)'
+  done; done | awk -F '\t' '($2 ~ /^Backlog: / || $2 ~ /^Merge .*cockpit\//) && !seen[$1]++'
+}
+# Every world above has an unsigned base, but for the one just made, which runs no operation.
+made=$(package_commits "$root"/w\ *)
+check "the worlds above made package commits" [ "$(printf '%s\n' "$made" | wc -l)" -gt 20 ]
+check "none is signed off" same "$(printf '%s\n' "$made" | awk -F '\t' '$4 != ""')" ""
+
+# Every operation and Merge step that commits, in a project that signs off and in one that doesn't.
+for signs in -s ""; do
+  kind=${signs:+signed}; kind=${kind:-unsigned}
+  fresh
+  echo "$kind" > "$W/seed/src/kind.txt" && git -C "$W/seed" add -A && git -C "$W/seed" commit -q $signs -m "How this project commits" && git -C "$W/seed" push -q origin main
+  for c in "$A" "$B"; do git -C "$c" pull -q; done
+  mkdir -p "$W/d" && mkitem "$W/d/004-pushed.md" 004 pushed ready Pushed && mkitem "$W/d/004-mine.md" 004 mine ready Mine && mkitem "$W/d/005-ours.md" 005 ours ready Ours
+  # Numbers taken by the first add make the later ones renumber when they land.
+  git -C "$A" checkout -q -b cockpit/r1 && bl "$A" add main "$W/d/004-mine.md"
+  git -C "$A" checkout -q -b cockpit/r2 main && bl "$A" add main --run "$W/runs/r2" "$W/d/005-ours.md"
+  bl "$B" add main --push "$W/d/004-pushed.md"
+  step "$A" idea-2-shipped add-items run cockpit/r2 "$W/runs/r2" || no "$kind: add-items lands" "$out"
+  git -C "$A" checkout -q cockpit/r1
+  step "$A" idea-2-backlog land run cockpit/r1 "" || no "$kind: Add to backlog lands" "$out"
+  bl "$A" claim main "$W/runs/r3" 1 && bl "$A" release main "$W/runs/r3"
+  for wf in backlog-2-shipped:2 idea-2-shipped:3; do
+    item=${wf#*:} wf=${wf%:*}
+    bl "$A" claim main "$W/runs/$wf" "$item"
+    git -C "$A" fetch -q && git -C "$A" checkout -q -b "cockpit/lane-$wf" origin/main && work "$A" "$wf"
+    git -C "$A" checkout -q -b "cockpit/run-$wf" origin/main
+    if step "$A" "$wf" merge run "cockpit/lane-$wf" ""; then ok "$kind: $wf lane Merge"; else no "$kind: $wf lane Merge" "$out"; fi
+    if step "$A" "$wf" land run "cockpit/run-$wf" "$W/runs/$wf"; then ok "$kind: $wf Merge"; else no "$kind: $wf Merge" "$out"; fi
+  done
+  git -C "$A" checkout -q -b cockpit/rBug origin/main && work "$A" fix
+  if step "$A" bug-2-shipped land run cockpit/rBug ""; then ok "$kind: bug-2-shipped Merge"; else no "$kind: bug-2-shipped Merge" "$out"; fi
+  made=$(package_commits "$W")
+  for like in "Backlog: 004" "Backlog: renumber items" "Backlog: claim the items of run" "Backlog: claim 001" "Backlog: release the items" "Backlog: mark 002 done" "Backlog: mark 003 done" \
+    "Merge branch 'cockpit/lane-backlog" "Merge branch 'cockpit/lane-idea" "Merge cockpit/r1 into" "Merge cockpit/r2 into" "Merge cockpit/run-backlog" "Merge cockpit/run-idea" "Merge cockpit/rBug into"; do
+    check "$kind: made \"$like\"" has "$made" "$like"
+  done
+  if [ -n "$signs" ]; then check "signed: each has one sign-off, its author's" same "$(printf '%s\n' "$made" | awk -F '\t' '$3 != $4')" ""
+  else check "unsigned: none has a sign-off" same "$(printf '%s\n' "$made" | awk -F '\t' '$4 != ""')" ""; fi
+done
 
 echo
 echo "# $pass passed, $fails failed"

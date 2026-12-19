@@ -77,7 +77,9 @@ steps:
         # Given the run folder, it also renumbers the tickets in it and claims the items for the run.
         if [ -n "$folder" ]; then sh "$backlog" add "$base" --land --run "$folder"; else sh "$backlog" add "$base" --land; fi
         git checkout -q --detach "origin/$base"
-        git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
+        # Signs off when the commits on the base are.
+        signoff=$(sh "$backlog" signoff "$base")
+        git merge --no-ff --no-edit $signoff -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
         if git push -q origin "HEAD:$base"; then break; fi
         [ "$try" = 3 ] && exit 1

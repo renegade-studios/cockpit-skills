@@ -90,6 +90,8 @@ Record the answer in `build.md` under Owner decisions, in their words. When it s
 
 Commit the work to the current branch, in one or a few commits whose messages say what changed and name the ticket ("Pause the run when a step fails (ticket 03)"). Stay on this branch, and leave pushing and merging to the run.
 
+**Sign off only as the project does.** Run `sh <this skill's folder>/../backlog-items/backlog.sh signoff` before your first commit. It prints `--signoff` when the project's recent commits are signed off, else nothing: add what it printed to every `git commit` you make, an amend too, and to a `git rebase`. Don't decide it yourself, and never set or pass another git identity. When the script isn't there, sign off if any of the last 50 non-merge commits has a `Signed-off-by:` line from a person (`git log --no-merges -50`).
+
 ## 7. Write `build.md`
 
 The path the prompt gives:

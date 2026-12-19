@@ -72,6 +72,14 @@
 #     merge and the marks in one push. Prints "NNN not on the base: not marked done" for an item that
 #     isn't there.
 #
+#   sh backlog.sh signoff [<base>]
+#     Prints --signoff when the project signs off its commits (the DCO), else nothing, for a caller to
+#     add to its own git commit or git merge. It does when any of the last 50 non-merge commits on
+#     origin/<base> (as last fetched) has a Signed-off-by line from a person. Without a base it looks
+#     at the pushed commits HEAD is built on, so a run's own commits don't count. One is enough: a
+#     refused commit costs more than an extra line. A bot's doesn't count, as some sign off in every
+#     project. This script's own commits follow it too.
+#
 # The references in picks.txt are opaque to callers. Here they are the items' repo paths
 # (docs/backlog/014-<slug>.md), which the retro's tally.sh follows to an item's area: change both.
 
@@ -105,6 +113,15 @@ item_numbered() {
 
 fetch() {
   git fetch -q origin "$1" || { echo "Could not fetch $1 from origin" >&2; exit 1; }
+}
+
+# --signoff or nothing, for a commit in this project (see the header): sign_for [base].
+sign_for() {
+  ref=
+  [ -z "$1" ] || ref=$(git rev-parse -q --verify "refs/remotes/origin/$1")
+  [ -n "$ref" ] || ref=$(git merge-base HEAD $(git for-each-ref --format='%(objectname)' refs/remotes/origin) 2>/dev/null) || ref=HEAD
+  git log --no-merges -n 50 --format='%(trailers:key=Signed-off-by,valueonly)' "$ref" -- 2>/dev/null |
+    awk '/[^ ]/ && !/\[bot\]/ { yes = 1 } END { if (yes) print "--signoff" }'
 }
 
 # A temporary folder, removed with the worktree in it when the script exits.
@@ -366,8 +383,9 @@ cmd_add() {
     # What an earlier call of this run filed: the items and specs the branch adds.
     own=$(git diff --no-renames --name-only --diff-filter=A "origin/$base...HEAD" -- "$dir" | grep -E "^$dir/([0-9]+-[^/]*|specs/[^/]*)[.]md$")
     strict=
+    signoff=$(sign_for "$base")
     $file .
-    if ! git diff --cached --quiet -- "$dir" && ! git commit -q -m "$message" -- "$dir"; then
+    if ! git diff --cached --quiet -- "$dir" && ! git commit -q $signoff -m "$message" -- "$dir"; then
       # A refused commit (a hook) leaves the branch as it was: drop what this call wrote, restore the rest.
       git reset -q -- "$dir"
       for f in $made; do rm -f "${wt:?}/${f:?}"; done
@@ -381,9 +399,10 @@ cmd_add() {
       worktree "$base"
       onbase=$(git ls-tree --name-only "origin/$base" "$dir/" | items_in)
       own= strict=1
+      signoff=$(sign_for "$base")
       $file "$w"
       git -C "$w" diff --cached --quiet && break
-      git -C "$w" commit -q -m "$message" || exit 1
+      git -C "$w" commit -q $signoff -m "$message" || exit 1
       git -C "$w" push -q origin "HEAD:$base" && break
       [ "$try" = 3 ] && { echo "Could not push the items to $base" >&2; exit 1; }
       echo "$base moved while filing; trying again" >&2
@@ -404,6 +423,7 @@ land() {
   items="^$dir/[0-9]+-[^/]*[.]md$"
   [ -z "$folder" ] || [ -f "$folder/picks.txt" ] || { echo "No picks.txt in $folder: which items would this run claim?" >&2; exit 1; }
   fetch "$base"
+  signoff=$(sign_for "$base")
   # A number is only settled once it is on the base: when one the branch adds is taken there, renumber its items.
   added=$(git diff --no-renames --name-only --diff-filter=A "origin/$base...HEAD" -- "$dir" | grep -E "$items" | sed "s,.*/,," | sort -n)
   onbase=$(git ls-tree --name-only "origin/$base" "$dir/" | grep -E "$items" | sed "s,.*/,,")
@@ -434,7 +454,7 @@ land() {
     for to in $(awk '{ print $4 }' "$tmp/map"); do renumber "$dir/$to"; done
     for f in $(git diff --no-renames --name-only --diff-filter=AM "origin/$base...HEAD" -- "$dir/specs"); do renumber "$f"; done
     git add "$dir" || exit 1
-    git commit -q --no-verify -m "Backlog: renumber items taken on $base" || exit 1
+    git commit -q $signoff --no-verify -m "Backlog: renumber items taken on $base" || exit 1
     # The run folder of a run that goes on to build these items.
     if [ -n "$folder" ]; then
       for f in "$folder/picks.txt" "$folder/tickets.json" "$folder/tickets.md" "$folder/items.md" "$folder/spec.md" "$folder"/tickets/*.md; do renumber "$f"; done
@@ -449,7 +469,7 @@ land() {
       cat "$tmp/out" > "$f"
     done < "$folder/picks.txt"
     git add -u "$dir" || exit 1
-    git diff --cached --quiet || git commit -q --no-verify -m "Backlog: claim the items of run $(basename "$folder")" || exit 1
+    git diff --cached --quiet || git commit -q $signoff --no-verify -m "Backlog: claim the items of run $(basename "$folder")" || exit 1
   fi
   return 0
 }
@@ -469,6 +489,7 @@ cmd_claim() {
   claim="$(git config user.name) · $(date +%F) · run $run"
   for try in 1 2 3; do
     fetch "$base"
+    signoff=$(sign_for "$base")
     worktree "$base"
     report= numbers= lost=" " picked=
     for i in "$@"; do
@@ -508,7 +529,7 @@ cmd_claim() {
     if git -C "$w" diff --quiet; then
       landed=1
     else
-      git -C "$w" commit -q --no-verify -am "Backlog: claim$numbers (run $run)" || exit 1
+      git -C "$w" commit -q $signoff --no-verify -am "Backlog: claim$numbers (run $run)" || exit 1
       landed=
       git -C "$w" push -q origin "HEAD:$base" && landed=1
     fi
@@ -532,6 +553,7 @@ cmd_release() {
   [ -f "$folder/picks.txt" ] || exit 0
   for try in 1 2 3; do
     fetch "$base"
+    signoff=$(sign_for "$base")
     worktree "$base"
     # Only the claims of this run: an item another run has taken over stays with it.
     while read -r f; do
@@ -540,7 +562,7 @@ cmd_release() {
       awk '/^---$/ { m++ } m == 1 && /^status: / { print "status: ready"; next } m == 1 && /^claim: / { next } { print }' "$w/$f" > "$tmp/item" && cat "$tmp/item" > "$w/$f"
     done < "$folder/picks.txt"
     git -C "$w" diff --quiet && exit 0
-    git -C "$w" commit -q --no-verify -am "Backlog: release the items of run $run" || exit 1
+    git -C "$w" commit -q $signoff --no-verify -am "Backlog: release the items of run $run" || exit 1
     git -C "$w" push -q origin "HEAD:$base" && { echo "Released the items of run $run on $base"; exit 0; }
     [ "$try" = 3 ] || sleep 2
   done
@@ -570,6 +592,7 @@ cmd_done() {
   [ -f "$picks" ] || { echo "No picks.txt in $folder: nothing to mark done" >&2; exit 1; }
   cd "$(git rev-parse --show-toplevel)" || exit 1
   files=$(git ls-tree -r --name-only HEAD "$dir/") || exit 1
+  signoff=$(sign_for)
   printf '%s\n' "$files" | awk -v prefix="$dir/" '
     index($0, prefix) == 1 && substr($0, length(prefix) + 1) ~ /^[0-9]+-[^/]*[.]md$/ {
       number = substr($0, length(prefix) + 1); sub(/-.*/, "", number)
@@ -597,11 +620,16 @@ cmd_done() {
   done < "$picks"
   git add -u "$dir" || exit 1
   if ! git diff --cached --quiet; then
-    git commit -q -m "Backlog: mark$marked done" || { git checkout -q HEAD -- "$dir"; exit 1; }
+    git commit -q $signoff -m "Backlog: mark$marked done" || { git checkout -q HEAD -- "$dir"; exit 1; }
   fi
   [ -z "$marked" ] || echo "Marked$marked done"
   [ -z "$missed" ] || echo "Not marked done:$missed"
   return 0
+}
+
+cmd_signoff() {
+  [ $# -le 1 ] || usage
+  sign_for "$1"
 }
 
 op=$1
@@ -614,5 +642,6 @@ case $op in
   claim) cmd_claim "$@" ;;
   release) cmd_release "$@" ;;
   done) cmd_done "$@" ;;
+  signoff) cmd_signoff "$@" ;;
   *) usage ;;
 esac
