@@ -47,7 +47,7 @@ Paths are in the run folder unless they start with `/` (the project folder). "En
 
 `id` is two digits; `blockedBy` names earlier ids only; `file` is relative to the run folder. Idea 2 Shipped's fan-out (`foreach: tickets.frontier`) runs these, and its prompts use `{{item.id}}`, `{{item.title}}` and `{{item.file}}` from them, with `{{item.branch}}` and `{{lane.folder}}` from Cockpit. A lane's own files (`build.md`, `review-*.md`) sit in its lane folder, `lanes/<item.id>/`.
 
-**Each change is reviewed once.** A lane's Code review is a single pass, on the `ticket-reviewer` role. On `CHANGES`, Implement fixes in the session it had and reports `FIXED`, which goes to Merge; Final review, on the `reviewer` role, then checks each of those findings against the code. Implement reports `FIXED` only when the review file says `OUTCOME: CHANGES` (or, in Bug 2 Shipped, for Ship's Request changes too); every other finished round is `DONE` and gets its review.
+**Each ticket is reviewed once.** A lane's Code review is a single pass, on the `ticket-reviewer` role. On `CHANGES`, Implement fixes in the session it had and reports `FIXED`, which goes to Merge; Final review, on the `reviewer` role, then checks each of those findings against the code. Implement reports `FIXED` only when the review file says `OUTCOME: CHANGES`; every other finished round is `DONE` and gets its review. Bug 2 Shipped reviews once more (below).
 
 **A lane that waits on the user.** Implement or Code review reports `BLOCKED` when the ticket turns on a decision that is the user's, no answer is on record and another round can't change that; the step writes `question.md` first. Owner decision then shows it. Implement's session gets the answer as its next message: the user's words after "Review requested changes:" (Request changes), or "Owner decision reported APPROVE" or "REJECT". A `BLOCKED` round is not a send-back: it leaves no `rounds/review-N/` and doesn't count toward the review's one. Work built on an answer to a question from Code review is `DONE`, so it is reviewed; an answer to a question Implement raised while fixing a review's `CHANGES` ends in `FIXED`. Final review, Fix and Bug 2 Shipped don't offer `BLOCKED`; there the question goes first under Changes or Left.
 
@@ -94,13 +94,13 @@ The lines of `picks.txt` are references the script writes; callers don't read th
 
 ## Bug 2 Shipped
 
-No pick, spec or fan-out: every step works on the run's branch in the run worktree. Its Code review is the run's only one, so it is on the `reviewer` role; what Implement changes after it goes to Ship unreviewed, as Fix's does in the other workflows.
+No pick, spec or fan-out: every step works on the run's branch in the run worktree. No final review follows its Code review, so that is on the `reviewer` role and looks at its fixes once more: after the first `CHANGES` Implement reports `DONE`, which is reviewed. After a second `CHANGES` (`rounds/review-2/` exists) or Ship's Request changes it reports `FIXED`, which goes to Ship unreviewed, as Fix's work does in the other workflows.
 
 | Step (id) | Skill | Reads | Writes | Outcomes |
 |---|---|---|---|---|
 | Diagnose (`diagnose`) | `diagnose`, interactive | `transcript-diagnose.md` (engine: the home chat, when passed), the repo's agent docs and code | `diagnosis.md`: Bug, Reproduced by, Cause, Fix, Not the cause, Also noticed (when there is any); the failing test, committed alone on the run's branch, or `repro.<ext>` in the run folder when no test can hold the bug | `FOUND`, `NOT_FOUND` (ends the run) |
-| Implement (`implement`) | `implement` | `diagnosis.md`, `repro.*` (when Diagnose wrote one), `review-*.md`, `gate-ship.md` (engine, after Ship's Request changes) | `build.md`; a `## Changed since this review` section at the end of `review-code.md` when it fixes what the review or the user asked for; commits on the run's branch | `DONE` (to Code review), `FIXED` (to Ship) |
-| Code review (`review`) | `code-review`, correctness against `diagnosis.md` | `diagnosis.md`, `repro.*` (when Diagnose wrote one), the run branch's diff | `review-code.md` | `PASS`, `CHANGES` (to Implement, once) |
+| Implement (`implement`) | `implement` | `diagnosis.md`, `repro.*` (when Diagnose wrote one), `review-*.md`, `gate-ship.md` (engine, after Ship's Request changes) | `build.md`; a `## Changed since this review` section at the end of `review-code.md` in a `FIXED` round; commits on the run's branch | `DONE` (to Code review), `FIXED` (the round answered the second `CHANGES` or Ship's Request changes: to Ship) |
+| Code review (`review`) | `code-review`, correctness against `diagnosis.md` | `diagnosis.md`, `repro.*` (when Diagnose wrote one), the run branch's diff | `review-code.md` | `PASS`, `CHANGES` (to Implement, at most twice; only the first is reviewed again) |
 | Ship (`ship`) | gate | shows `review-code.md`, with what changed after it at its end | `gate-ship.md` (engine, on Request changes, read by Implement) | `APPROVE`, `CHANGES`, `REJECT` |
 | Merge (`land`) | `run:` merge the run's branch into `{{run.base}}` (`--no-ff`) and push it | | the step's log (engine) | `PASS`, `FAIL` |
 

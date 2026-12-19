@@ -21,13 +21,15 @@ steps:
     skill: cockpit:skill:implement
     reads: [diagnosis.md, 'repro.*', 'review-*.md', gate-ship.md]
     writes: [build.md]
-    # FIXED: the round answered the review or Ship's Request changes, so it goes to Ship without a second review.
+    # DONE goes to Code review, also after its first CHANGES: the fix is looked at once more. FIXED goes to Ship:
+    # the round answered that second review (rounds/review-2/ is there) or Ship's Request changes.
     outcomes: [DONE, FIXED]
-    prompt: Fix the bug in `{{run.folder}}/diagnosis.md` on `{{run.branch}}`. Its failing test (or the repro script it names) is your first red; make it pass without weakening it. When they exist, address `{{run.folder}}/review-code.md` and the user's notes in `{{run.folder}}/gate-ship.md`. Write what you did to `{{run.folder}}/build.md`; when you fix what the review or the user asked for, also add it under `## Changed since this review` at the end of `{{run.folder}}/review-code.md`, which Ship shows the user.
+    prompt: Fix the bug in `{{run.folder}}/diagnosis.md` on `{{run.branch}}`. Its failing test (or the repro script it names) is your first red; make it pass without weakening it. When they exist, address `{{run.folder}}/review-code.md` and the user's notes in `{{run.folder}}/gate-ship.md`. Write what you did to `{{run.folder}}/build.md`. The review runs once more after its first changes, so report that round `DONE`. Report `FIXED` when you answered its second changes (`{{run.folder}}/rounds/review-2/` exists) or the user's notes from Ship; then also add what you changed under `## Changed since this review` at the end of `{{run.folder}}/review-code.md`, which Ship shows the user.
     on:
       FIXED: ship
 
-  # The run's only review, so it has the strong reviewer. It runs once: Implement fixes what it finds, then Ship.
+  # No final review follows, so it has the strong reviewer and looks at its fixes once more. After a second
+  # CHANGES, Implement fixes what it found and goes to Ship.
   review:
     name: Code review
     role: reviewer
@@ -36,13 +38,13 @@ steps:
     writes: [review-code.md]
     outcomes: [PASS, CHANGES]
     on:
-      CHANGES: { to: implement, max: 1 }
+      CHANGES: { to: implement, max: 2 }
 
   ship:
     name: Ship
     gate: approval
     shows: review-code.md
-    prompt: 'Ship the fix on `{{run.branch}}`: merge it into `{{run.base}}`? What changed after the review is at its end; nothing has reviewed that. The diagnosis is in `diagnosis.md`.'
+    prompt: 'Ship the fix on `{{run.branch}}`: merge it into `{{run.base}}`? What changed after the last review, if anything, is at its end; nothing has reviewed that. The diagnosis is in `diagnosis.md`.'
     on:
       CHANGES: implement
       REJECT: end

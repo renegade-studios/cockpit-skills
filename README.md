@@ -78,7 +78,7 @@ Small, clear things don't need a workflow: ask any session to add them, and `bac
 
 1. **Diagnose**: asks how to make it happen, reproduces it with a failing test, finds the root cause and commits the test. A bug no test can hold gets a repro script in the run folder instead. If it can't reproduce the bug, it says what would help and stops rather than guessing.
 2. **Implement**: makes that test pass, at the cause.
-3. **Code review**: checks the cause is gone, not just the symptom, and that the test (or the repro script) failed before the fix. It runs once; Implement fixes what it finds.
+3. **Code review**: checks the cause is gone, not just the symptom, and that the test (or the repro script) failed before the fix. When it asks for changes, it looks at the fix once more. If it still finds something, Implement fixes that and the run goes to you.
 4. **Ship**: **you**, with the review and what changed after it.
 5. **Merge**: merges the fix into your branch and pushes.
 

@@ -16,7 +16,7 @@ The step prompt says which:
 - **Final review**, when the prompt asks for a branch as a whole, for correctness and code smells: correctness, then smells, then whether the lanes' review findings were addressed, all in one review file.
 - **Smells only**, when the prompt asks for code smells and nothing else: is the change well made? Correctness is another reviewer's job here; leave it alone.
 
-Expect this to be the change's only review: Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
+Expect this to be the change's only review (a bug fix gets one more after its first changes): Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
 
 ## 2. Find the change
 
@@ -47,7 +47,7 @@ Note the range and the commit list; the review names them.
 
 Believe the code, not the note. A later lane may have moved the lines, so look for the problem, not the line number.
 
-When you do review a change again (the owner answered a question and Implement built on it, or the workflow loops back), your earlier review's findings come first: check each one was addressed.
+When you do review a change again (a bug fix came back, the owner answered a question and Implement built on it, or the workflow loops back), your earlier review's findings come first: check each one was addressed.
 
 **When the change waits on the owner.** Another Implement round is the wrong answer to a question only the owner can settle. Report `BLOCKED`, not `CHANGES`, when all three hold:
 
