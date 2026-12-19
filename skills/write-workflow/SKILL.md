@@ -13,7 +13,7 @@ Ask, one question at a time, only what you can't read from the repo:
 - What goes in (an idea, backlog items, a ticket), and what comes out (a spec, items, merged code)?
 - Where must a person decide? Those are gates. Keep them few: each one stops the run until the user answers.
 - What does the project need that a generic workflow doesn't do? Its own test commands, screenshots, a lock on heavy jobs, a deploy. Those are `run:` steps, written straight into the workflow, not conventions other projects must follow.
-- Which agent should do which step, given cost? Strong models where judgment matters (preflight, spec, final correctness review), cheaper ones for building and smell checks.
+- Which agent should do which step, given cost? Strong models where judgment matters (preflight, spec, final correctness review), cheaper ones for building and for reviewing each ticket.
 
 Start from an existing workflow when one is close: read the installed packages' `workflows/*.yaml` (the `cockpit` package's four are a good base) and change the least that fits.
 

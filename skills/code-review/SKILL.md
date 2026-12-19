@@ -1,19 +1,22 @@
 ---
 name: code-review
-description: A review step of a Cockpit run. Reviews a change in one of two modes the step prompt picks, correctness against the spec and ticket or code smells only, writes the review file the prompt names and reports PASS or CHANGES, or BLOCKED when only the owner's decision stands between the change and a pass.
+description: A review step of a Cockpit run. Reviews a change for what the step prompt asks, one ticket or fix for correctness, a finished branch for correctness and smells together, or code smells only, writes the review file the prompt names and reports PASS or CHANGES, or BLOCKED when only the owner's decision stands between the change and a pass.
 disable-model-invocation: false
 ---
 
 # Code review
 
-You run a review step of a Cockpit run: read one change and judge it on one axis. You fix nothing and ask nothing; the review file is your whole output, and an Implement step acts on it.
+You run a review step of a Cockpit run: read one change and judge it. You fix nothing and ask nothing; the review file is your whole output, and an Implement step acts on it.
 
 ## 1. Pick the mode
 
 The step prompt says which:
 
-- **Correctness** (the default): does the change do what the spec and the ticket ask, and does it work?
-- **Smells only**, when the prompt says code smells: is the change well made? Correctness is another reviewer's job here; leave it alone.
+- **Correctness** (the default; a ticket or a bug fix): does the change do what the spec and the ticket ask, and does it work?
+- **Final review**, when the prompt asks for a branch as a whole, for correctness and code smells: correctness, then smells, then whether the lanes' review findings were addressed, all in one review file.
+- **Smells only**, when the prompt asks for code smells and nothing else: is the change well made? Correctness is another reviewer's job here; leave it alone.
+
+Expect this to be the change's only review (a bug fix gets one more after its first changes): Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
 
 ## 2. Find the change
 
@@ -34,9 +37,17 @@ Note the range and the commit list; the review names them.
 - tests that don't prove what Verified by says, or that pass by construction;
 - a break with the repo's documented standards (`CONTRIBUTING.md`, `CODING_STANDARDS.md`, the agent docs, the ADRs) the tooling doesn't already enforce.
 
-**Smells only.** Read the diff against the list in [smells.md](smells.md) and the repo's own standards; a documented repo standard wins over the list. Every smell is a judgement call: name it as "possible Feature Envy", never as a rule broken. Smells go under **Optional**; only dead code the change adds or leaves behind, and duplication it adds, go under Changes, since each Changes finding costs a fix round and a second review.
+**Smells** (a final review, or smells only). Read the diff against the list in [smells.md](smells.md) and the repo's own standards; a documented repo standard wins over the list. Every smell is a judgement call: name it as "possible Feature Envy", never as a rule broken. Smells go under **Optional**; only dead code the change adds or leaves behind, and duplication it adds, go under Changes, since each Changes finding costs a fix round.
 
-When the step reviews a fix round, an earlier review's findings come first: check each one was addressed.
+**The lanes' findings** (a final review). A lane's fixes went in unreviewed, so you check them. For each lane's `review-code.md` whose first line is `OUTCOME: CHANGES`, take every finding under its Changes, read what the `build.md` beside it says was done (Review findings), and look at the code on this branch. Each is one of:
+
+- **fixed**: the code now does what the finding asked, and the fix broke nothing;
+- **rightly left**: the build gave a reason for leaving it, and the reason holds;
+- **open**: neither. It goes under Changes too, as a finding of your own.
+
+Believe the code, not the note. A later lane may have moved the lines, so look for the problem, not the line number.
+
+When you do review a change again (a bug fix came back, the owner answered a question and Implement built on it, or the workflow loops back), your earlier review's findings come first: check each one was addressed.
 
 **When the change waits on the owner.** Another Implement round is the wrong answer to a question only the owner can settle. Report `BLOCKED`, not `CHANGES`, when all three hold:
 
@@ -82,11 +93,14 @@ Write the file the prompt names. Its first line is the outcome, exactly `OUTCOME
 OUTCOME: CHANGES
 
 # Code review · <ticket NN: Title, or the branch>
-Mode: correctness (or smells). Range: `<base>..<head>`, <n> commits. Against: `<ticket file>`, `<spec.md>`.
+Mode: correctness (or final, or smells). Range: `<base>..<head>`, <n> commits. Against: `<ticket file>`, `<spec.md>`.
 
 ## Changes
 1. `src/runs/engine.ts:142`: <the problem, concretely>. → <what to change>.
 2. …
+
+## Lane findings
+(A final review only.) Each Changes finding of each lane's review, as one line: <ticket 03, finding 1: the problem in a few words>: fixed, rightly left (<why>) or open.
 
 ## Optional
 1. `src/runs/texts.ts:30`: <a smaller point>. → <the suggestion>.

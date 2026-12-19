@@ -1,6 +1,6 @@
 # Code smells
 
-The list a smells-only review reads the diff against (after Fowler, _Refactoring_, ch. 3). Each entry is what it looks like, then the fix. All are judgement calls, and a documented repo standard overrides any of them. Skip what the linter or formatter already enforces.
+The list a review for smells reads the diff against (after Fowler, _Refactoring_, ch. 3). Each entry is what it looks like, then the fix. All are judgement calls, and a documented repo standard overrides any of them. Skip what the linter or formatter already enforces.
 
 - **Duplicated code**: the same logic in more than one hunk or file of the change. → Extract the shared shape and call it from both.
 - **Long function**: a function doing several things, needing comments to mark its parts. → Split it at those parts, each named for what it does.
