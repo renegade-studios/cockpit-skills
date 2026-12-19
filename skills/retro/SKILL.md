@@ -34,9 +34,9 @@ Tell the user the totals in a few lines ("42 runs, 130 tickets: 61 sent back by 
 Search across every run before you open single files: one `grep` or `awk` per kind of file, over all the run folders, covers more runs for less than reading a sample. Pull the section you want (a review's Changes, a build's Left) and count what repeats. Then open files in the most troubled runs, and a few clean ones to know what a clean run looks like. The kinds of file, most telling first:
 
 - **Rounds sent back**: when a review sends work back, Cockpit keeps that round's files in `rounds/<step>-<n>/` (`lanes/*/rounds/review-1/review-code.md`, and in older runs `rounds/final-review-1/final-review-code.md` and `-smell.md`). Their Changes are what cost a round. The same files outside `rounds/` are the last round only.
-- `final-review.md`: the one review of the whole branch. Its Changes are what sent it to Fix, its Lane findings say which ticket findings were still **open** after Implement's fix, and Changed since this review is what Fix did.
+- `final-review.md`: the one review of the whole branch. Its Changes are what sent it to Fix, its Lane findings say which ticket findings were still **open** after Implement's fix, its Conflicts where a resolution lost a side, and Changed since this review is what Fix did.
 - `fix.md` and a lane's `build.md` (Review findings, Left): what was done about the findings, and the readings taken where the ticket was silent.
-- `lanes/*/resolve.md`: the files that conflicted.
+- `lanes/*/resolve.md`: the files that conflicted, and how each was resolved.
 - **The user's corrections**, in their words: `gate-*.md` (Request changes at a gate) and `lanes/*/note-N.md` (a note sent to a lane while it ran).
 - **Questions put to the user**: `lanes/*/question.md`, and the answer in `gate-decide.md` or the build's Owner decisions.
 - `diagnosis.md` (Not the cause, Also noticed), and `spec.md`'s Open questions.

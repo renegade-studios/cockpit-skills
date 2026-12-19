@@ -25,7 +25,7 @@ A copy calls scripts by `{{package.folder}}`, which names the package the workfl
 If in doubt, it's local.
 
 ## 3. Write it
-Follow `format.md`. Keep the step keys short and the `name:`s plain ("Write spec"). Put a one-line `#` comment above any `run:` step saying what it does. Every loop back from an agent step or group carries `max:`. Give each agent step a `prompt:` that names the files it reads and writes with `{{run.folder}}`.
+Follow `format.md`. Keep the step keys short and the `name:`s plain ("Write spec"). Put a one-line `#` comment above any `run:` step saying what it does. Every loop back from an agent step or group carries `max:`. Give each agent step a `prompt:` that names the files it reads and writes with `{{run.folder}}`, and `tools:` when its skill needs more than the default tools (a question card, subagents, a design board).
 
 ## 4. Check it
 - Walk it through once in prose with the user: step by step, what each writes, where each outcome goes, where it stops for them.

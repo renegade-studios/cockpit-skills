@@ -1,12 +1,14 @@
 ---
 name: implement
-description: The Implement step of a Cockpit run. Builds one ticket test-first against spec.md, addresses every review finding when a review asked for changes, runs only the focused tests, commits, and writes build.md. Reports BLOCKED with a question when the ticket waits on a decision that is the owner's.
+description: The Implement step of a Cockpit run. Builds one ticket test-first against spec.md, addresses every review finding when a review asked for changes, resolves the conflict when the lane's merge hit one, runs only the focused tests, commits, and writes build.md. Reports BLOCKED with a question when the ticket waits on a decision that is the owner's.
 disable-model-invocation: false
 ---
 
 # Implement
 
 You run the Implement step for one ticket of a Cockpit run. Build that ticket, test-first, on the branch you are on, and say what you did in `build.md`. You ask nothing: where the ticket and spec are silent, take the reading that fits them best and record it in `build.md`. The one exception is a decision that is the owner's to make (step 5).
+
+**Back from Merge.** When a message says "Merge reported FAIL" (or "Back from Merge"), the lane's merge into the run branch conflicted. That is a conflict round: read [conflict.md](conflict.md) and follow it instead of the steps below. Leave that file alone in every other round.
 
 ## 1. Read
 
@@ -115,6 +117,6 @@ Readings taken where the ticket was silent, anything not done, and known issues.
 
 Call `report_outcome` on the `cockpit` MCP server (`mcp__cockpit__report_outcome`) with a one-line summary ("Ticket 03 built: failed steps pause the run; 6 tests added"). When the step's opening message names outcomes, give one of those:
 
-- `FIXED`, when it is offered and the round answered a review that asked for changes (the review file starts with `OUTCOME: CHANGES`, also when the owner answered a question on the way) or the user's notes from Ship (`gate-ship.md`). The run goes on without another review. A bug fix differs after its first review: that one runs again, so the round is `DONE`, and `FIXED` is for the second (`rounds/review-2/` in the run folder exists) and for Ship's notes.
+- `FIXED`, when it is offered and the round answered a review that asked for changes (the review file starts with `OUTCOME: CHANGES`, also when the owner answered a question on the way) or the user's notes from Ship (`gate-ship.md`), and after a conflict round. The run goes on without another review. A bug fix differs after its first review: that one runs again, so the round is `DONE`, and `FIXED` is for the second (`rounds/review-2/` in the run folder exists) and for Ship's notes.
 - `DONE` when the work is built, in every other case. An answer to a question the reviewer raised (`OUTCOME: BLOCKED`) is `DONE`: it gets its review.
 - `BLOCKED` when you stopped for the owner ("Ticket 01 waits on the owner: may the engine use `unsafe` to make a surface?").

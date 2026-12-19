@@ -13,7 +13,7 @@ You run a review step of a Cockpit run: read one change and judge it. You fix no
 The step prompt says which:
 
 - **Correctness** (the default; a ticket or a bug fix): does the change do what the spec and the ticket ask, and does it work?
-- **Final review**, when the prompt asks for a branch as a whole, for correctness and code smells: correctness, then smells, then whether the lanes' review findings were addressed, all in one review file.
+- **Final review**, when the prompt asks for a branch as a whole, for correctness and code smells: correctness, then smells, then whether the lanes' review findings were addressed and their merge conflicts resolved with both sides kept, all in one review file.
 - **Smells only**, when the prompt asks for code smells and nothing else: is the change well made? Correctness is another reviewer's job here; leave it alone.
 
 Expect this to be the change's only review (a bug fix gets one more after its first changes): Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
@@ -46,6 +46,8 @@ Note the range and the commit list; the review names them.
 - **open**: neither. It goes under Changes too, as a finding of your own.
 
 Believe the code, not the note. A later lane may have moved the lines, so look for the problem, not the line number.
+
+**The lanes' conflicts** (a final review). A lane whose merge conflicted resolved it unreviewed and wrote `resolve.md`; with no such file there is nothing to check. For each one, look at the files it lists as they are on this branch, with `git show <merge commit>` for what the resolution itself changed, and check that what each ticket wanted there still holds: no behaviour, test or caller of either side dropped or undone, and no reference left to a number it renamed. Each conflicted file is **both kept** or **a side lost**, which goes under Changes too. A "Couldn't resolve" means the user settled that merge by hand: check it the same way.
 
 When you do review a change again (a bug fix came back, the owner answered a question and Implement built on it, or the workflow loops back), your earlier review's findings come first: check each one was addressed.
 
@@ -101,6 +103,9 @@ Mode: correctness (or final, or smells). Range: `<base>..<head>`, <n> commits. A
 
 ## Lane findings
 (A final review only.) Each Changes finding of each lane's review, as one line: <ticket 03, finding 1: the problem in a few words>: fixed, rightly left (<why>) or open.
+
+## Conflicts
+(A final review only.) Each file a lane's `resolve.md` lists, as one line: <ticket 03 with ticket 01, `src/a.ts`>: both kept, or a side lost (<which>).
 
 ## Optional
 1. `src/runs/texts.ts:30`: <a smaller point>. → <the suggestion>.

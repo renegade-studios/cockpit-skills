@@ -19,7 +19,7 @@
 #   rework    times a lane's review sent its ticket back and Implement changed something
 #   stalled   times it was sent back with nothing new to review: the review covered no commits, or
 #             the same commits as the round before. Usually a lane waiting on the owner, not a defect.
-#   resolve   lanes whose merge conflicted (a + marks one Resolve merge couldn't settle)
+#   resolve   lanes whose merge conflicted (a + marks one the agent couldn't settle)
 #   fix       times Final review sent the branch to Fix: a round each in older runs, else 1 when
 #             final-review.md starts with OUTCOME: CHANGES. Run-wide: a * means the run also has
 #             lanes outside --area, so these rounds are shared with them.

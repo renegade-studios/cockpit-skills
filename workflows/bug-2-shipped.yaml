@@ -8,6 +8,7 @@ steps:
     role: planner
     skill: cockpit:skill:diagnose
     interactive: true
+    tools: [AskUserQuestion]
     # The repro script isn't listed: the engine tells the step to write everything named here, and most bugs get a test instead.
     writes: [diagnosis.md]
     outcomes: [FOUND, NOT_FOUND]
