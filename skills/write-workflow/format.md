@@ -39,7 +39,7 @@ steps:
     run: sh -c 'git fetch -q origin "$2" && git checkout -q --detach "origin/$2" || exit 1; git merge --no-ff --no-edit "$1" && git push -q origin "HEAD:$2"; s=$?; git merge --abort 2>/dev/null; git checkout -q "$1"; exit $s' sh {{run.branch}} {{run.base}}
 ```
 
-A `run:` step that merges into the base cleans up when it fails, so Retry really retries: abort a merge that conflicts and check the run's branch out again, as above. Its log should name the conflicted files, which git's own `CONFLICT` lines do.
+A `run:` step that merges into the base cleans up when it fails, so Retry really retries: abort a merge that conflicts and check the run's branch out again, as above. Its log should name the conflicted files, which git's own `CONFLICT` lines do. A step that commits or merges signs off only where the project does: add what `sh {{package.folder}}/skills/backlog-items/backlog.sh signoff {{run.base}}` prints (`--signoff` or nothing) to its `git commit` or `git merge`, as the packaged Merge steps do.
 
 The backlog's own operations go through one script, `backlog.sh` in the `cockpit` package's `skills/backlog-items/` folder, which a step calls where it is: `sh {{package.folder}}/skills/backlog-items/backlog.sh <operation> …` (its header lists the operations). `{{package.folder}}` is the package the workflow is in, so a workflow copied from the `cockpit` package needs that whole folder copied into its own package's `skills/` too, under the same name; check for the file first and fail saying which folder to copy, as the packaged steps do. The same goes for any script a step calls by `{{package.folder}}`.
 

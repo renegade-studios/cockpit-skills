@@ -18,7 +18,7 @@ The log the message names (`merge.log` in the lane folder) says which files conf
 - **Numbered files** (ADRs, migrations, anything named `NNNN-…`; dates like `2026-10-30-…` are not sequence numbers, so when the only clash is dated files, merge without renaming): when both sides added a file with the same number, keep the one already on the run branch and renumber the lane's to the next free number in that folder. Update the number in its title, its filename and every reference to it (other docs, code comments, the glossary), and search the whole tree for the old number to find them.
 
 ## 3. Test, commit and write it down
-Run the type checker and the focused tests for the files the merge touched, as the skill's Verify step says. Fix what the merge broke. Then `git add` the resolved files and `git commit --no-edit` to finish the merge on the lane branch. The Merge step that follows merges the lane into the run branch cleanly.
+Run the type checker and the focused tests for the files the merge touched, as the skill's Verify step says. Fix what the merge broke. Then `git add` the resolved files and `git commit --no-edit`, signed off only as step 6 of the skill says, to finish the merge on the lane branch. The Merge step that follows merges the lane into the run branch cleanly.
 
 Write `resolve.md` in the lane folder; leave `build.md` as it is. Nobody reviews the resolution until the final review, which works from this file:
 

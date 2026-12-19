@@ -55,14 +55,17 @@ steps:
     run: |-
       sh -c '
       set -e
-      branch=$1 base=$2
+      backlog=$1/skills/backlog-items/backlog.sh branch=$2 base=$3
+      [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
       # A failed land leaves the worktree on the run branch, so Retry starts clean.
       trap "git checkout -q $branch" EXIT
       # The base may move while this merges (another session pushing): fetch, merge and push again.
       for try in 1 2 3; do
         git fetch -q origin "$base"
         git checkout -q --detach "origin/$base"
-        git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
+        # Signs off when the commits on the base are.
+        signoff=$(sh "$backlog" signoff "$base")
+        git merge --no-ff --no-edit $signoff -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
         if git push -q origin "HEAD:$base"; then break; fi
         [ "$try" = 3 ] && exit 1
@@ -71,4 +74,4 @@ steps:
       done
       echo "Fixed on $base as $(git rev-parse --short HEAD)"
       git checkout -q "$branch"
-      ' sh {{run.branch}} {{run.base}}
+      ' sh {{package.folder}} {{run.branch}} {{run.base}}

@@ -81,7 +81,7 @@ At most 7, the costliest pattern first:
 Every number comes from files you searched or read, and says which: "cited in 77 review files" is not "77 rounds lost to it". Ask which to take, with the session's question card when it has one (multi-select).
 
 ## 7. Do what they picked
-- **Agent docs and standards:** show the exact lines, then write them. Commit only when asked.
+- **Agent docs and standards:** show the exact lines, then write them. Commit only when asked, with what `sh <this skill's folder>/../backlog-items/backlog.sh signoff` prints added to `git commit` (`--signoff` when the project signs off its commits, else nothing).
 - **Checks and other work on the code:** file each as a backlog item, as the `backlog-add` skill does, with the runs it came from in the item.
 - **Workflow or skill changes:** hand over to `write-workflow`, or give the user the note for the package's author.
 
