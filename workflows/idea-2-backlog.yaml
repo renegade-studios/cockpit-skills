@@ -56,103 +56,24 @@ steps:
       REJECT: end
 
   # Merges the run's branch into the base as one merge commit, in the run worktree, and pushes the base.
-  # Item numbers are settled here: items the branch adds are renumbered when the base has taken a number.
+  # Item numbers are settled here, by backlog.sh: items the branch adds are renumbered when the base has taken a number.
   # The user's own checkout catches up on its next pull.
-  # The same script as Add to backlog in idea-2-shipped.yaml: change both.
+  # The same merge loop as Add to backlog in idea-2-shipped.yaml, which also passes the run folder: change both.
   land:
     name: Add to backlog
     run: |-
       sh -c '
       set -e
-      branch=$1 base=$2 folder=$3
-      items="^docs/backlog/[0-9]+-[^/]*[.]md$"
-      tmp=$(mktemp -d)
+      backlog=$1/skills/backlog-items/backlog.sh branch=$2 base=$3 folder=$4
+      [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
       # A failed land leaves the worktree on the run branch, so Retry starts clean.
-      trap "rm -rf $tmp; git checkout -q $branch" EXIT
-      # From the item numbers taken on the base (-v taken) and the item files the branch adds (input, in order):
-      # when any number is taken, a line "old new oldfile newfile" for each added item.
-      cat > "$tmp/map.awk" <<\EOF
-      BEGIN { n = split(taken, t, " "); for (i = 1; i <= n; i++) { used[t[i] + 0] = 1; if (t[i] + 0 > max) max = t[i] + 0 } }
-      NF { file[++c] = $0; old[c] = $0; sub(/-.*/, "", old[c]); if (used[old[c] + 0]) clash = 1 }
-      END {
-        if (clash) for (i = 1; i <= c; i++) {
-          rest = file[i]; sub(/^[0-9]+/, "", rest); new = sprintf("%03d", max + i)
-          print old[i], new, file[i], new rest
-        }
-      }
-      EOF
-      # Rewrites a file to the new numbers, only where a number names an item: a filename, "007 · ", "item": "007", a blockedBy list, "item 007".
-      # One pass, so 007 to 008 and 008 to 009 never chain. Other numbers in the text stay.
-      cat > "$tmp/refs.awk" <<\EOF
-      NR == FNR { new[$1] = $2; name[$1] = $3; next }
-      {
-        done = ""; rest = $0
-        while (match(rest, /[0-9]+/)) {
-          done = done substr(rest, 1, RSTART - 1); n = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
-          if ((n in new) && (index(n rest, name[n]) == 1 || index(rest, " ·") == 1 || done ~ /"item" *: *"$/ || done ~ /[Bb]locked ?[Bb]y:[* ]*([[] *)?([0-9]+(, *|,? and ))*$/ || done ~ /(^|[^A-Za-z])[Ii]tems? ([0-9]+(, *|,? and | to ))*$/))
-            done = done new[n]
-          else
-            done = done n
-        }
-        print done rest
-      }
-      EOF
-      renumber() {
-        [ -f "$1" ] || return 0
-        awk -f "$tmp/refs.awk" "$tmp/map" "$1" > "$tmp/out"
-        cat "$tmp/out" > "$1"
-      }
-      # The base may move while this merges (another session pushing): fetch, settle the numbers, merge and push again.
+      trap "git checkout -q $branch" EXIT
+      # The base may move while this merges (another session pushing): settle the numbers, merge and push again.
       for try in 1 2 3; do
-        git fetch -q origin "$base"
         git checkout -q "$branch"
-        # A number is only settled once it is on the base: when one the branch adds is taken there, renumber its items.
-        added=$(git diff --no-renames --name-only --diff-filter=A "origin/$base...HEAD" -- docs/backlog | grep -E "$items" | sed "s,.*/,," | sort -n)
-        onbase=$(git ls-tree --name-only "origin/$base" docs/backlog/ | grep -E "$items" | sed "s,.*/,,")
-        # A slug the base already has is most likely the same idea filed twice, and renumbering it would make two copies: stop and ask.
-        clash=
-        for a in $added; do
-          for b in $onbase; do
-            [ "${a#*-}" != "${b#*-}" ] || { echo "$a here and $b on $base look like the same item"; clash=1; }
-          done
-        done
-        for f in $(git diff --no-renames --name-only --diff-filter=A "origin/$base...HEAD" -- docs/backlog/specs); do
-          git cat-file -e "origin/$base:$f" 2>/dev/null || continue
-          git diff --quiet HEAD "origin/$base" -- "$f" || { echo "$f here and $f on $base look like the same spec"; clash=1; }
-        done
-        if [ -n "$clash" ]; then
-          echo "Nothing was merged. Drop the copy of this run, or rename it when the two really differ (with what names it: blockedBy, spec: and the spec list)."
-          echo "Commit that on $branch in $(pwd), then Retry."
-          [ -z "$folder" ] || echo "Change picks.txt, tickets.json, tickets.md and tickets/ in $folder to match."
-          exit 1
-        fi
-        taken=$(echo "$onbase" | sed "s/-.*//")
-        echo "$added" | awk -v taken="$(echo $taken)" -f "$tmp/map.awk" > "$tmp/map"
-        if [ -s "$tmp/map" ]; then
-          while read -r old new from to; do
-            git mv "docs/backlog/$from" "docs/backlog/$to"
-            echo "Renumbered $from to $to"
-          done < "$tmp/map"
-          for to in $(awk "{print \$4}" "$tmp/map"); do renumber "docs/backlog/$to"; done
-          for f in $(git diff --no-renames --name-only --diff-filter=AM "origin/$base...HEAD" -- docs/backlog/specs); do renumber "$f"; done
-          git add docs/backlog
-          git commit -q --no-verify -m "Backlog: renumber items taken on $base"
-          # The run folder of a run that goes on to build these items.
-          if [ -n "$folder" ]; then
-            for f in "$folder/picks.txt" "$folder/tickets.json" "$folder/tickets.md" "$folder/items.md" "$folder/spec.md" "$folder"/tickets/*.md; do renumber "$f"; done
-          fi
-        fi
-        # A run that goes on to build these items claims them as it lands them, so nobody else picks them.
-        if [ -n "$folder" ]; then
-          claim="$(git config user.name) · $(date +%F) · run $(basename "$folder")"
-          while read -r f; do
-            grep -qE "^status: (ready|idea)$" "$f" 2>/dev/null || continue
-            awk -v c="$claim" "/^status: /&&!s{s=1;print \"status: building\";print \"claim: \" c;next} {print}" "$f" > "$tmp/out"
-            cat "$tmp/out" > "$f"
-          done < "$folder/picks.txt"
-          git add -u docs/backlog
-          git diff --cached --quiet || git commit -q --no-verify -m "Backlog: claim the items of run $(basename "$folder")"
-        fi
+        # Fetches the base, stops on a slug it already has, and renumbers the items the branch adds when it has taken a number.
+        # Given the run folder, it also renumbers the tickets in it and claims the items for the run.
+        if [ -n "$folder" ]; then sh "$backlog" add "$base" --land --run "$folder"; else sh "$backlog" add "$base" --land; fi
         git checkout -q --detach "origin/$base"
         git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
@@ -163,4 +84,4 @@ steps:
       done
       echo "Added to the backlog on $base as $(git rev-parse --short HEAD)"
       git checkout -q "$branch"
-      ' sh {{run.branch}} {{run.base}}
+      ' sh {{package.folder}} {{run.branch}} {{run.base}}

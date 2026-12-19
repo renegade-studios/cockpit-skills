@@ -135,15 +135,15 @@ steps:
       CHANGES: fix
       REJECT: release
 
-  # Merges the branch into the fetched base as one merge commit, marks the picked items done on top of it, and pushes the base.
-  # The same as Merge in idea-2-shipped.yaml: change both.
+  # Merges the branch into the fetched base as one merge commit, marks the picked items done on top of it (backlog.sh done), and pushes both in one push.
+  # The same merge loop as Merge in idea-2-shipped.yaml: change both.
   land:
     name: Merge
     run: |-
       sh -c '
       set -e
-      branch=$1 base=$2 picks=$3
-      today=$(date +%F)
+      backlog=$1/skills/backlog-items/backlog.sh branch=$2 base=$3 folder=$4
+      [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
       # A failed land leaves the worktree on the run branch, so Retry starts clean.
       trap "git checkout -q $branch" EXIT
       # Main may move while this merges (another session pushing): fetch, merge, mark and push again.
@@ -153,84 +153,37 @@ steps:
         git checkout -q --detach "origin/$base"
         git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
-        marked= missed=
-        while read -r f; do
-          [ -n "$f" ] || continue
-          n=$(basename "$f" | sed "s/-.*//")
-          if [ ! -f "$f" ]; then
-            echo "$n not on the base: not marked done"
-            missed="$missed $n"
-            continue
-          fi
-          # Front matter only: the first status line, and done after added unless it has one. awk, not sed -i, so it runs on macOS too.
-          add=1; grep -q "^done:" "$f" && add=
-          awk -v d="$today" -v add="$add" "/^---\$/{m++} m==1&&/^claim: /{next} /^status: /&&!s{s=1;print \"status: done\";next} {print} add&&/^added: /{add=\"\";print \"done: \" d}" "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-          marked="$marked $n"
-        done < "$picks"
-        git add -u docs/backlog
-        git diff --cached --quiet || git commit -q -m "Backlog: mark$marked done" || { git checkout -q HEAD -- docs/backlog; exit 1; }
+        # Refuses duplicate backlog numbers in the merged tree, then marks the picked items done. It pushes nothing: the merge and the marks go in the one push below.
+        sh "$backlog" done "$folder"
         if git push -q origin "HEAD:$base"; then break; fi
         [ "$try" = 3 ] && exit 1
         echo "$base moved while merging; trying again" >&2
         sleep 2
       done
       echo "Merged into $base as $(git rev-parse --short HEAD)"
-      [ -z "$missed" ] || echo "Not marked done:$missed"
       git checkout -q "$branch"
-      ' sh {{run.branch}} {{run.base}} {{run.folder}}/picks.txt
+      ' sh {{package.folder}} {{run.branch}} {{run.base}} {{run.folder}}
     # A Merge the user stops releases the run's claims, as Release items does.
     on_stop: |-
       sh -c '
-      base=$1 folder=$2
-      run=$(basename "$folder")
-      [ -f "$folder/picks.txt" ] || exit 0
-      tmp=$(mktemp -d) || exit 1
-      w=$tmp/w
-      trap "git worktree remove --force $w 2>/dev/null; rm -rf $tmp" EXIT
-      for try in 1 2 3; do
-        git fetch -q origin "$base" || exit 1
-        [ -d "$w" ] || git worktree add -q --detach "$w" "origin/$base" || exit 1
-        git -C "$w" reset -q --hard "origin/$base" || exit 1
-        # Only the claims of this run: an item another run has taken over stays with it.
-        while read -r f; do
-          grep -q "^claim: .* · run $run\$" "$w/$f" 2>/dev/null || continue
-          awk "/^---\$/{m++} m==1&&/^status: /{print \"status: ready\";next} m==1&&/^claim: /{next} {print}" "$w/$f" > "$tmp/item" && cat "$tmp/item" > "$w/$f"
-        done < "$folder/picks.txt"
-        git -C "$w" diff --quiet && exit 0
-        git -C "$w" commit -q --no-verify -am "Backlog: release the items of run $run" || exit 1
-        git -C "$w" push -q origin "HEAD:$base" && { echo "Released the items of run $run on $base"; exit 0; }
-        [ "$try" = 3 ] || sleep 2
-      done
-      exit 1
-      ' sh {{run.base}} {{run.folder}}
+      backlog=$1/skills/backlog-items/backlog.sh
+      # A run that never picked anything has nothing to release.
+      [ -f "$3/picks.txt" ] || exit 0
+      [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
+      sh "$backlog" release "$2" "$3"
+      ' sh {{package.folder}} {{run.base}} {{run.folder}}
     on:
       PASS: end
 
   # Reached only from Ship's Reject: the run ends without landing, so its items on the base go back to ready (one written as idea, which Idea 2 Shipped claims too, comes back ready).
-  # The same script as Merge's on_stop here, and as both in idea-2-shipped.yaml: change all four.
+  # Calls backlog.sh release, as Merge's on_stop here and both in idea-2-shipped.yaml do.
   release:
     name: Release items
     run: |-
       sh -c '
-      base=$1 folder=$2
-      run=$(basename "$folder")
-      [ -f "$folder/picks.txt" ] || exit 0
-      tmp=$(mktemp -d) || exit 1
-      w=$tmp/w
-      trap "git worktree remove --force $w 2>/dev/null; rm -rf $tmp" EXIT
-      for try in 1 2 3; do
-        git fetch -q origin "$base" || exit 1
-        [ -d "$w" ] || git worktree add -q --detach "$w" "origin/$base" || exit 1
-        git -C "$w" reset -q --hard "origin/$base" || exit 1
-        # Only the claims of this run: an item another run has taken over stays with it.
-        while read -r f; do
-          grep -q "^claim: .* · run $run\$" "$w/$f" 2>/dev/null || continue
-          awk "/^---\$/{m++} m==1&&/^status: /{print \"status: ready\";next} m==1&&/^claim: /{next} {print}" "$w/$f" > "$tmp/item" && cat "$tmp/item" > "$w/$f"
-        done < "$folder/picks.txt"
-        git -C "$w" diff --quiet && exit 0
-        git -C "$w" commit -q --no-verify -am "Backlog: release the items of run $run" || exit 1
-        git -C "$w" push -q origin "HEAD:$base" && { echo "Released the items of run $run on $base"; exit 0; }
-        [ "$try" = 3 ] || sleep 2
-      done
-      exit 1
-      ' sh {{run.base}} {{run.folder}}
+      backlog=$1/skills/backlog-items/backlog.sh
+      # A run that never picked anything has nothing to release.
+      [ -f "$3/picks.txt" ] || exit 0
+      [ -f "$backlog" ] || { echo "No $backlog: copy the skills/backlog-items/ folder of the cockpit package, with backlog.sh in it, into the skills/ folder of the package this workflow is in."; exit 1; }
+      sh "$backlog" release "$2" "$3"
+      ' sh {{package.folder}} {{run.base}} {{run.folder}}

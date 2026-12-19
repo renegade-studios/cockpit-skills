@@ -17,6 +17,8 @@ Ask, one question at a time, only what you can't read from the repo:
 
 Start from an existing workflow when one is close: read the installed packages' `workflows/*.yaml` (the `cockpit` package's four are a good base) and change the least that fits.
 
+A copy calls scripts by `{{package.folder}}`, which names the package the workflow is in, not the one it was copied from. So when you copy a workflow whose steps call a script there, copy the skill folder holding it into the new package's `skills/` too, under the same name. The `cockpit` package's backlog workflows (Idea 2 Backlog, Backlog 2 Shipped, Idea 2 Shipped) call `{{package.folder}}/skills/backlog-items/backlog.sh`: a copy of any of them needs the whole `skills/backlog-items/` folder, and without it its backlog steps fail naming that file.
+
 ## 2. Package or local
 - **Local** (the user's own package, `~/.cockpit/packages/local/workflows/<id>.yaml`): for one project's needs. May name agents directly (`agent: Grunt`) and project commands. Skills are referenced by skillset and kind (`skill: cockpit:skill:implement`).
 - **A package** (a repo others install): must stay generic. Name `role:`s declared in its `cockpit.yaml` (with a suggested model each), never agents, never one project's commands, paths or machine.
@@ -32,5 +34,5 @@ Follow `format.md`. Keep the step keys short and the `name:`s plain ("Write spec
 - The app validates on load and in the Workflows view (it names the first error and its line). Have the user open it there, or paste it into **Edit as YAML**.
 
 ## 5. Deliver
-- **Local:** hand the YAML to the user to paste into the Workflows view (New workflow, then Edit as YAML), which saves and commits it in their local package. Write the file into `~/.cockpit/packages/local/workflows/` yourself only when the user says so and Cockpit is closed, since the app keeps that folder as a git repo and commits its own saves.
-- **A package:** add the file under the package's `workflows/`, any new skills under `skills/`, the roles in `cockpit.yaml`, and describe it in the package's README and contract docs. Commit; push only when the user says so.
+- **Local:** hand the YAML to the user to paste into the Workflows view (New workflow, then Edit as YAML), which saves and commits it in their local package. Write the file into `~/.cockpit/packages/local/workflows/` yourself only when the user says so and Cockpit is closed, since the app keeps that folder as a git repo and commits its own saves. When it copies a backlog workflow, have the user copy the `backlog-items` skill from the `cockpit` package into the same package too (its Add skill menu offers other packages' skills), or copy the folder into its `skills/` yourself on the same terms.
+- **A package:** add the file under the package's `workflows/`, any new skills under `skills/`, and the skill folder of any script it calls by `{{package.folder}}` (for a backlog workflow, `skills/backlog-items/` copied from the `cockpit` package), the roles in `cockpit.yaml`, and describe it in the package's README and contract docs. Commit; push only when the user says so.

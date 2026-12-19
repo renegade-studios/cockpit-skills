@@ -65,11 +65,12 @@ The tests that prove it, by seam and behaviour ("an engine test: a failed step p
 ```json
 [
   { "id": "01", "slug": "<slug>", "title": "<Title>", "blockedBy": [], "file": "tickets/01-<slug>.md" },
-  { "id": "02", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01"], "file": "tickets/02-<slug>.md" }
+  { "id": "02", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01"], "file": "tickets/02-<slug>.md" },
+  { "id": "03", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01", "02"], "file": "tickets/03-<slug>.md" }
 ]
 ```
 
-The three agree exactly: the same tickets, numbers, titles and edges, `file` relative to the run folder, `blockedBy` only ever naming earlier ids. Name modules and seams by their role; give a file path or a snippet only where it pins a decision.
+The three agree exactly: the same tickets, numbers, titles and edges, `file` relative to the run folder, `blockedBy` only ever naming earlier ids, each its own string in the list: `["01", "02"]`, never `["01 02"]`, which the engine reads as one ticket that doesn't exist. Name modules and seams by their role; give a file path or a snippet only where it pins a decision.
 
 ## 4. When the gate sends it back
 

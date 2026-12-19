@@ -6,10 +6,10 @@ disable-model-invocation: false
 
 # Backlog pick
 
-You run the Pick items step of a Cockpit `Backlog 2 Shipped` run. You are interactive: the user answers you in the chat. The format is in `docs/backlog/README.md`.
+You run the Pick items step of a Cockpit `Backlog 2 Shipped` run. You are interactive: the user answers you in the chat. The format is in `format.md` beside the `backlog-items` skill. The backlog goes through the backlog script, `backlog.sh` in that skill's folder (`<this skill's folder>/../backlog-items/backlog.sh`, `<script>` below), which knows where items live: you read, mark and claim items only through it.
 
 ## 1. Offer
-Offer the items as they are on the base now, not the copy this worktree was cut with. First bring the run's branch up to that base, which has no commits of its own yet: `git fetch -q origin <base> && git merge -q --ff-only origin/<base>` (the base the prompt names). So the run builds on what it offers: an item it marks is the base's copy, and a `done` blocker's code is there. When it can't fast-forward (the local base and the remote's have diverged), say so, write no tickets and report `NONE`. Then list the items with `git ls-tree --name-only origin/<base> docs/backlog/` and read each with `git show origin/<base>:<path>`. Ask for the pick as the list below says. Use the session's question card (your `AskUserQuestion` tool) for every other question that is a pick between options or a yes / no, and plain text when the answer needs the user's words. Text typed in a card's Other field is taken as the user's words.
+Offer the items as they are on the base now, not the copy this worktree was cut with. First bring the run's branch up to that base, which has no commits of its own yet: `git fetch -q origin <base> && git merge -q --ff-only origin/<base>` (the base the prompt names). So the run builds on what it offers: an item it marks is the base's copy, and a `done` blocker's code is there. When it can't fast-forward (the local base and the remote's have diverged), say so, write no tickets and report `NONE`. Then list the items with `sh <script> list <base>`: it fetches the base and prints one tab-separated line per item (number, status, kind, area, blockedBy, added, slug, title, claim, needs, spec; `-` for none). Read an item's body with `sh <script> show <base> <number>`, and the spec it names with `sh <script> show <base> specs/<slug>.md`. Ask for the pick as the list below says. Use the session's question card (your `AskUserQuestion` tool) for every other question that is a pick between options or a yes / no, and plain text when the answer needs the user's words. Text typed in a card's Other field is taken as the user's words.
 
 An item that is `status: building` is **held**: a run, here or on someone else's machine, is building it. Its `claim` says who, since when and in which run; show it as "being built by <name> since <date>". A claim naming this run (this run folder's name) is your own: treat that item as `ready`.
 
@@ -37,17 +37,17 @@ Ask the first three as yes / no cards.
   - **Superseded**: a later item reverses or replaces it; name that item.
   - **Moved**: a file, symbol or label it names no longer exists or was renamed.
 
-  Ask about each flagged item: build it anyway, drop it from this run, or mark it in the backlog (`status: idea` with a line on why, or `done` with the date when it's already there). Edit a marked item and commit it on the run's branch (`git add docs/backlog/<file> && git commit -m "Backlog: mark NNN <status>"`), so the land step merges it in. If nothing is left to build, commit the mark to the base the way `backlog-add` does (temporary worktree on the fetched base, push), then report `NONE`. A dropped or marked item is left out of the tickets, `tickets.json`, `spec.md` and `picks.txt`; only items being built go in them. An item with no flag goes through without a question. This check only reads; it never runs builds or tests.
+  Ask about each flagged item: build it anyway, drop it from this run, or mark it in the backlog (`status: idea` with a line on why, or `done` with the date when it's already there). To mark one, write its Markdown from `show` to `drafts/NNN-<slug>.md` in the run folder (its number and slug as `list` prints them), change it there, and file it with `sh <script> add <base> --revise <draft>`, which replaces the item in a commit on the run's branch, so the land step merges it in. It refuses an item that is claimed: for one the user is taking over, take the `claim` line out of the draft and add `-t "<claim being taken over>"`. If nothing is left to build, file the mark straight to the base instead (`sh <script> add <base> --revise --push <draft>`, which pushes it), then report `NONE`. A dropped or marked item is left out of the claim, the tickets, `tickets.json` and `spec.md`; only items being built go in them. An item with no flag goes through without a question. This check only reads; it never runs builds or tests.
 - Nothing picked, or nothing ready: write no tickets and report `NONE`.
 
 ## 3. Claim the pick
-Before any ticket is written, push the claim to the base with `claim.sh` beside this skill:
+Before any ticket is written, claim the items on the base:
 
 ```sh
-sh <this skill's folder>/claim.sh <base> <run folder's name> [-t "<claim being taken over>"]... docs/backlog/014-<slug>.md …
+sh <script> claim <base> <run folder> [-t "<claim being taken over>"]... 014 015 …
 ```
 
-Name the items being built, blockers first, and one `-t` per take-over, with the old claim text exactly. It sets them `building` with your `claim` on `origin/<base>` through a temporary worktree, and looks again when the push is refused. It prints `claimed <path>` or `dropped <path>: <why>` per item: tell the user each dropped one and why (someone else claimed or finished it in the meantime, or it needs one that was), and build only the claimed ones. With none claimed, write no tickets and report `NONE`. When the script fails, nothing is claimed: say what it printed and write no tickets.
+Name the items being built by number, blockers first, and one `-t` per take-over, with the old claim text exactly as `list` prints it. It sets them `building` with your `claim` on the base and pushes that, looking again when the push is refused. It prints `claimed NNN` or `dropped NNN: <why>` per item: tell the user each dropped one and why (someone else claimed or finished it in the meantime, or it needs one that was), and build only the claimed ones. It also writes `picks.txt` in the run folder, the claimed items' references, which the land step marks done and a rejected run releases; leave it as it is. With none claimed, write no tickets and report `NONE`. When the script fails, nothing is claimed: say what it printed and write no tickets.
 
 ## 4. Write the run's tickets
 In the run folder, in build order (blockers first):
@@ -56,14 +56,14 @@ In the run folder, in build order (blockers first):
   ```json
   [
     { "id": "01", "item": "014", "slug": "<slug>", "title": "<Title>", "blockedBy": [], "file": "tickets/01-<slug>.md" },
-    { "id": "02", "item": "015", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01"], "file": "tickets/02-<slug>.md" }
+    { "id": "02", "item": "015", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01"], "file": "tickets/02-<slug>.md" },
+    { "id": "03", "item": "016", "slug": "<slug>", "title": "<Title>", "blockedBy": ["01", "02"], "file": "tickets/03-<slug>.md" }
   ]
   ```
-  `blockedBy` names only earlier ticket ids; `file` is relative to the run folder.
+  `blockedBy` names only earlier ticket ids, each its own string in the list: `["01", "02"]`, never `["01 02"]`, which the engine reads as one ticket that doesn't exist; `file` is relative to the run folder.
 - **Order items that overlap.** Lanes build side by side and their merges conflict when two tickets change the same file. For each ticket, note the files and areas it will change (from its What to build and the code it names). When two tickets will clearly touch the same files, make the later one `blockedBy` the earlier (reorder if needed so the blocker comes first), so they build one after another, and put the edge in both `tickets.json` and the ticket's `**Blocked by:**`. Don't add an edge for a loose area match; a real conflict goes to the Resolve merge step. Say each added edge in the report line.
 - `tickets.md`, the human index, as the `to-tickets` skill writes it, each ticket naming its item number.
-- `spec.md`, which the build steps read: titled "Build · <item numbers>", then the specs the items name (`docs/backlog/specs/…`), each once, and for an item with no spec its own body.
-- `picks.txt`: the claimed items' paths, one per line, relative to the repository root. The land step marks them done; a rejected run releases them.
+- `spec.md`, which the build steps read: titled "Build · <item numbers>", then the specs the items name (`show <base> specs/<slug>.md`), each once, and for an item with no spec its own body.
 
 ## 5. Report
 Call `report_outcome` with `READY` and a one-line summary ("3 items: 014, 015, 016; 016 waits on 014"); say which waits are for overlapping files ("016 waits on 015: both change SkillsView.svelte"). Name any flagged items and what the user chose ("3 items: 014, 015, 016; 017 dropped, already done").

@@ -63,7 +63,8 @@ items_of() {
     { id = val("id"); if (id != "") print id, val("item") }'
 }
 
-# The area of a backlog item, from the item file picks.txt names.
+# The area of a backlog item, from the item file picks.txt names. picks.txt holds the references
+# backlog.sh writes, which for the files in docs/backlog/ are the items' repo paths.
 area_of() {
   [ -n "$2" ] && [ -f "$1/picks.txt" ] || { echo '?'; return; }
   path=$(grep "/$2-" "$1/picks.txt" | head -n 1)

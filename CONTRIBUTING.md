@@ -14,6 +14,7 @@ Thanks for helping. Cockpit Skills is free and MIT-licensed: anyone may use, for
 - **A workflow** is a YAML file in `workflows/`; `cockpit.yaml` names the package and its roles.
 - Skills and workflows stay generic. Anything that only fits one project belongs in that project's own skillset.
 - Check that every `SKILL.md` front matter, workflow and `cockpit.yaml` you changed still parses as YAML. A `: ` inside an unquoted value is the usual mistake.
+- Changed `skills/backlog-items/backlog.sh`, or a workflow step that calls it? Run `sh tests/backlog-test.sh`, which tests both against throwaway git remotes.
 - Try the change in Cockpit: install your branch with **Install from GitHub** and run the workflow or skill it touches.
 
 ## Sending a change
