@@ -62,8 +62,8 @@ Small, clear things don't need a workflow: ask any session to add them, and `bac
 `/cockpit:workflow:backlog-2-shipped`. Builds what's ready.
 
 1. **Pick items**: lists the ready items on your branch as it is on the remote and asks which to build, flagging blockers and stale items, then marks them `building` there with your name, so nobody else picks them.
-2. **Implement**: each item is built test-first on its own branch, reviewed once, fixed if needed and merged into the run's branch. Items that don't block each other build at the same time. An item that turns on a decision only you can make stops at **Owner decision** (**you**) with the question, the options and a recommendation, and builds on from your answer.
-3. **Final review**: the whole branch, once, for correctness and smells, and whether the fixes each item's review asked for were made.
+2. **Implement**: each item is built test-first on its own branch, reviewed once, fixed if needed and merged into the run's branch. Items that don't block each other build at the same time; when two change the same thing, the one that merges second goes back to its own agent, which resolves the conflict keeping both. An item that turns on a decision only you can make stops at **Owner decision** (**you**) with the question, the options and a recommendation, and builds on from your answer.
+3. **Final review**: the whole branch, once, for correctness and smells, whether the fixes each item's review asked for were made, and whether resolved conflicts kept both sides.
 4. **Fix**: what Final review or you asked for. Nothing reviews it again.
 5. **Ship**: **you**, with the review and what Fix changed after it.
 6. **Merge**: merges into your branch, marks the items `done` and pushes. Rejecting at Ship puts them back to `ready` instead. A claim a crashed run left behind can be taken over: ask Pick items for it by number.
@@ -100,7 +100,6 @@ Each skill does one step's job. Four are for you to call from the chat.
 | | `backlog-pick` | Asks which ready items to build and turns them into tickets. |
 | **Build** | `implement` | Builds one ticket test-first, or fixes a diagnosed bug. |
 | | `diagnose` | Reproduces a bug with a failing test, or a script when no test can, and finds its root cause. |
-| | `resolve-merge` | Re-merges a lane after a conflict, keeping both sides. |
 | **Review** | `code-review` | Reviews a ticket or fix for correctness, or a finished branch for correctness and smells. |
 | **Chat** | `airworthy` | Checks a repo is ready to fly the workflows, once. |
 | | `backlog-add` | Adds an item to the backlog, no workflow needed. |

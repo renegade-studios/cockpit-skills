@@ -25,9 +25,10 @@ steps:
         skill: cockpit:skill:implement
         reads: [spec.md, 'tickets/*.md', 'review-*.md', question.md, gate-decide.md]
         writes: [build.md]
-        # FIXED: the round answered a review's Changes, so the lane goes on to Merge without a second review.
+        # FIXED: the round answered a review's Changes or a conflict in Merge, so the lane goes on to Merge without a second review.
+        # resolve.md isn't listed: the engine tells every round to write what is named here, and only a conflict round writes it.
         outcomes: [DONE, FIXED, BLOCKED]
-        prompt: Implement ticket {{item.id}}, {{item.title}}, from `{{run.folder}}/{{item.file}}` and the spec in `{{run.folder}}/spec.md`. Run the tests that cover what you changed. Write what you built to `build.md`.
+        prompt: Implement ticket {{item.id}}, {{item.title}}, from `{{run.folder}}/{{item.file}}` and the spec in `{{run.folder}}/spec.md`. Run the tests that cover what you changed. Write what you built to `build.md`. The lane merges into `{{run.branch}}`.
         on:
           FIXED: merge
           BLOCKED: decide
@@ -62,18 +63,10 @@ steps:
           CHANGES: implement
           REJECT: implement
 
-      # Review PASS skips Owner decision and Resolve merge. A conflicted merge aborts, so the run worktree stays clean;
-      # it loops back once to Resolve merge, which merges the run branch into the lane in the lane's
-      # own worktree, then Merge runs again. A second failure opens the loop-limit gate for the user.
-      resolve:
-        name: Resolve merge
-        role: implementer
-        skill: cockpit:skill:resolve-merge
-        reads: [spec.md, 'tickets/*.md']
-        writes: [resolve.md]
-        outcomes: [DONE]
-        prompt: Merging `{{item.branch}}` into `{{run.branch}}` conflicted, or added a numbered file that clashes. In this lane's worktree, merge `{{run.branch}}` into `{{item.branch}}`, resolve the conflicts keeping both sides against the tickets in `{{run.folder}}/tickets/` and `{{run.folder}}/spec.md` (this lane's is `{{run.folder}}/{{item.file}}`), renumber clashing numbered files, run the focused tests and commit the merge on `{{item.branch}}`. Write what you did to `resolve.md`.
-
+      # Review PASS skips Owner decision. A conflicted merge aborts, so the run worktree stays clean; it
+      # goes back once to Implement, in the session that built the lane, which merges the run branch into
+      # the lane in the lane's own worktree, writes resolve.md and reports FIXED, so Merge runs again. A
+      # second failure opens the loop-limit gate for the user. The review's round is counted apart from this one.
       # The same as the lane Merge in idea-2-shipped.yaml: change both.
       merge:
         name: Merge
@@ -97,18 +90,18 @@ steps:
           ' sh {{item.branch}}
         on_stop: git merge --abort
         on:
-          FAIL: { to: resolve, max: 1 }
+          FAIL: { to: implement, max: 1 }
 
-  # One pass over the whole branch: correctness, smells, and whether each lane's fixes answered its
-  # review, which no lane reviews again. It runs once: Fix goes on to Ship.
+  # One pass over the whole branch: correctness, smells, whether each lane's fixes answered its review
+  # and whether its conflict resolutions kept both sides, which no lane reviews again. It runs once: Fix goes on to Ship.
   final-review:
     name: Final review
     role: reviewer
     skill: cockpit:skill:code-review
-    reads: [spec.md, 'tickets/*.md', 'lanes/*/review-code.md', 'lanes/*/build.md']
+    reads: [spec.md, 'tickets/*.md', 'lanes/*/review-code.md', 'lanes/*/build.md', 'lanes/*/resolve.md']
     writes: [final-review.md]
     outcomes: [PASS, CHANGES]
-    prompt: Review the integration branch `{{run.branch}}` as a whole, against its base `{{run.base}}`, for correctness against `{{run.folder}}/spec.md` and for code smells. Check that the Changes findings in each lane's review (`{{run.folder}}/lanes/*/review-code.md`) were addressed, against its build notes (`build.md` beside it). Write the review to `{{run.folder}}/final-review.md`.
+    prompt: Review the integration branch `{{run.branch}}` as a whole, against its base `{{run.base}}`, for correctness against `{{run.folder}}/spec.md` and for code smells. Check that the Changes findings in each lane's review (`{{run.folder}}/lanes/*/review-code.md`) were addressed, against its build notes (`build.md` beside it). Check that each merge conflict a lane resolved (`{{run.folder}}/lanes/*/resolve.md`, when there is any) kept both sides. Write the review to `{{run.folder}}/final-review.md`.
     on:
       PASS: ship
       CHANGES: fix
