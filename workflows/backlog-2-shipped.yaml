@@ -8,6 +8,7 @@ steps:
     role: planner
     skill: cockpit:skill:backlog-pick
     interactive: true
+    tools: [AskUserQuestion]
     writes: [picks.txt, spec.md, tickets.md, tickets.json, 'tickets/*.md']
     outcomes: [READY, NONE]
     prompt: Offer the ready items in `docs/backlog/` as they are on `origin/{{run.base}}`, ask which to build, claim them there, and write the run's tickets to `{{run.folder}}`. The run's base branch is `{{run.base}}`.

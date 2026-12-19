@@ -8,6 +8,7 @@ steps:
     role: planner
     skill: cockpit:skill:design-intake
     interactive: true
+    tools: [AskUserQuestion, artifact, connectors]
     writes: [design.md]
     outcomes: [DESIGN, NONE]
 
@@ -16,6 +17,7 @@ steps:
     role: planner
     skill: cockpit:skill:preflight
     interactive: true
+    tools: [AskUserQuestion, Agent]
     context: { transcript: design }
     reads: [design.md]
     prompt: Read `{{run.folder}}/design.md`; when it holds a design, question the idea against it. Read the backlog in `docs/backlog/` for items this idea overlaps or depends on. Write your notes to `{{run.folder}}/preflight-notes.md`.

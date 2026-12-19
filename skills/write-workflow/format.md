@@ -53,11 +53,26 @@ A workflow that builds backlog items claims them on the base (`status: building`
 - `end` finishes the run there (`REJECT: end`). Not inside a fan-out.
 
 ## Step types (the keys decide)
-- **Agent step:** `role:` or `agent:`, plus `skill:`. Optional: `name`, `prompt` (a template), `context` (`files` by default; `{ transcript: <step> }` passes that step's conversation; `{ continue: <step> }` resumes its session), `reads`, `writes`, `outcomes` (best to worst), `on`, `interactive` (true for a step that talks with the user), `pause`, `permissions`.
+- **Agent step:** `role:` or `agent:`, plus `skill:`. Optional: `name`, `prompt` (a template), `context` (`files` by default; `{ transcript: <step> }` passes that step's conversation; `{ continue: <step> }` resumes its session), `reads`, `writes`, `outcomes` (best to worst), `on`, `interactive` (true for a step that talks with the user), `tools` (what its session has beyond the default tools, below), `pause`, `permissions`.
 - **Parallel group:** `parallel:` with child agent steps inline. The group, not the children, carries `writes`, `outcomes` and `on`; it reports its worst child's outcome.
 - **Fan-out:** `foreach: tickets.frontier` with child steps under `steps:`. It reads `tickets.json` in the run folder; each ticket becomes a lane with its own branch (`{{item.branch}}`), worktree and lane folder, and starts when its `blockedBy` tickets have merged. The child keyed `merge` counts the ticket as merged. A child may be a parallel group, nothing deeper.
 - **Gate:** `gate: approval`, the only kind: it shows a file (`shows:`, required) under an optional `prompt:`; outcomes APPROVE, CHANGES, REJECT. Request changes writes the user's notes to `gate-<step>.md` and resumes the step it routes to with them; a step that Approve or Reject routes back to is told `<gate name> reported APPROVE` (or `REJECT`). A gate may sit in a fan-out's lane, where `shows:` and its notes file are the lane's: that is how a lane stops to ask the user (Owner decision in Backlog 2 Shipped).
 - **Shell step:** `run:` a command the app runs in the run worktree through the user's login shell. Exit 0 is the first outcome (`PASS`), anything else the last (`FAIL`); an unrouted FAIL raises a failure gate. Optional `on_stop:` runs when it's stopped. Output goes to `<step>.log`.
+
+## Tools a step has
+A step's session on Claude starts with Bash, Read, Write and Edit, the `cockpit` server's tools and the login's own MCP servers, and nothing else. `tools:` on an agent step, or on a child of a parallel group (not on the group), adds to that. It is a list of any of:
+- `AskUserQuestion`: the question card, for a step that asks the user to pick between options.
+- `Agent`: subagents.
+- `Skill`: loading other skills while it works. The step's own `skill:` needs no entry.
+- `WebSearch`: searching the web.
+- `artifact`: the Artifact tools, which open a claude.ai artifact such as a design board.
+- `connectors`: the claude.ai connectors of the login.
+
+```yaml
+tools: [AskUserQuestion, artifact]
+```
+
+Any other value is an error, `WebFetch` too: a step reads a public page with `curl` in Bash. Name only what the step's skill uses, since every tool adds to what each of its model calls reads. Nothing outside the workflow adds tools to a step, so a step that must open a design board has to name `artifact`. A Cockpit from before this field refuses a workflow that has it.
 
 ## Files
 - `reads`, `writes` and `shows` are relative to the run folder (`.cockpit/runs/<run-id>/` in the project). An entry starting with `/` is a repo path (`/docs/adr/*.md`). Globs are fine; `..` is an error.
