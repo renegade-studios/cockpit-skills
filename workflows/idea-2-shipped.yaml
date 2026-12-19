@@ -96,30 +96,33 @@ steps:
         skill: cockpit:skill:implement
         reads: [spec.md, 'tickets/*.md', 'review-*.md', question.md, gate-decide.md]
         writes: [build.md]
-        outcomes: [DONE, BLOCKED]
+        # FIXED: the round answered a review's Changes, so the lane goes on to Merge without a second review.
+        outcomes: [DONE, FIXED, BLOCKED]
         prompt: Implement ticket {{item.id}}, {{item.title}}, from `{{run.folder}}/{{item.file}}` and the spec in `{{run.folder}}/spec.md`. Run the tests that cover what you changed. Write what you built to `build.md`.
         on:
+          FIXED: merge
           BLOCKED: decide
 
-      # Correctness per ticket, while the lane's agent has the context; smells wait for the
-      # final review, which sees the whole branch.
+      # One correctness pass per ticket, while the lane's agent has the context. Implement fixes what it
+      # finds and the final review checks those fixes; smells wait for the final review too.
       review:
         name: Code review
-        role: reviewer
+        role: ticket-reviewer
         skill: cockpit:skill:code-review
         prompt: Review ticket {{item.id}}'s change (its lane was cut from `{{run.branch}}`) for correctness against `{{run.folder}}/{{item.file}}` and `{{run.folder}}/spec.md`; write the review to `review-code.md`.
         writes: [review-code.md]
         outcomes: [PASS, CHANGES, BLOCKED]
         on:
           PASS: merge
-          CHANGES: { to: implement, max: 2 }
+          CHANGES: { to: implement, max: 1 }
           BLOCKED: decide
 
       # Reached only when Implement or Code review reports BLOCKED: the ticket waits on a decision that
       # is the user's, and the step wrote it to question.md. Every answer goes back to Implement, in the
       # session it had. Request changes carries the user's words (kept in gate-decide.md); Approve and
       # Reject arrive as "Owner decision reported APPROVE" or "REJECT", which the implement skill reads.
-      # A blocked round is not a send-back, so it doesn't use up the review's two.
+      # A blocked round is not a send-back, so it doesn't use up the review's one; work built on the
+      # answer is reviewed like any other.
       decide:
         name: Owner decision
         gate: approval
@@ -167,42 +170,36 @@ steps:
         on:
           FAIL: { to: resolve, max: 1 }
 
+  # One pass over the whole branch: correctness, smells, and whether each lane's fixes answered its
+  # review, which no lane reviews again. It runs once: Fix goes on to Ship.
   final-review:
     name: Final review
-    parallel:
-      code-review:
-        name: Code review
-        role: reviewer
-        skill: cockpit:skill:code-review
-        prompt: Review the integration branch `{{run.branch}}` as a whole, against its base `{{run.base}}`, for correctness against `{{run.folder}}/spec.md`; write the review to `{{run.folder}}/final-review-code.md`.
-      code-smell:
-        name: Code smell
-        role: smell-checker
-        skill: cockpit:skill:code-review
-        prompt: Review the integration branch `{{run.branch}}` as a whole, against its base `{{run.base}}`, for code smells only; write the review to `{{run.folder}}/final-review-smell.md`.
-    writes: ['final-review-*.md']
+    role: reviewer
+    skill: cockpit:skill:code-review
+    reads: [spec.md, 'tickets/*.md', 'lanes/*/review-code.md', 'lanes/*/build.md']
+    writes: [final-review.md]
     outcomes: [PASS, CHANGES]
+    prompt: Review the integration branch `{{run.branch}}` as a whole, against its base `{{run.base}}`, for correctness against `{{run.folder}}/spec.md` and for code smells. Check that the Changes findings in each lane's review (`{{run.folder}}/lanes/*/review-code.md`) were addressed, against its build notes (`build.md` beside it). Write the review to `{{run.folder}}/final-review.md`.
     on:
       PASS: ship
       CHANGES: fix
 
-  # Fixes what Final review or Ship's Request changes found, on the integration branch.
+  # Fixes what Final review or Ship's Request changes found, on the integration branch. Nothing reviews
+  # it after, so it adds what it changed to the end of the review, the file Ship shows.
   fix:
     name: Fix
     role: implementer
     skill: cockpit:skill:implement
-    reads: ['final-review-*.md', spec.md, gate-ship.md]
+    reads: [final-review.md, spec.md, gate-ship.md]
     writes: [fix.md]
     outcomes: [DONE]
-    prompt: This round fixes the integration branch `{{run.branch}}` as a whole, not a ticket. Fix what `{{run.folder}}/final-review-code.md` and `{{run.folder}}/final-review-smell.md` ask for, and, when it exists, the user's notes in `{{run.folder}}/gate-ship.md`, against `{{run.folder}}/spec.md`. Write what you changed to `{{run.folder}}/fix.md`.
-    on:
-      DONE: { to: final-review, max: 3 }
+    prompt: This round fixes the integration branch `{{run.branch}}` as a whole, not a ticket. Fix what `{{run.folder}}/final-review.md` asks for and, when it exists, the user's notes in `{{run.folder}}/gate-ship.md`, against `{{run.folder}}/spec.md`. Write what you changed to `{{run.folder}}/fix.md`, and add it under `## Changed since this review` at the end of `{{run.folder}}/final-review.md`, which Ship shows the user.
 
   ship:
     name: Ship
     gate: approval
-    shows: final-review-code.md
-    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? The smell review is in `final-review-smell.md`.'
+    shows: final-review.md
+    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? What Fix changed, when it ran, is at the end of the review; nothing has reviewed those fixes.'
     on:
       CHANGES: fix
       REJECT: release

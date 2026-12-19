@@ -38,6 +38,10 @@ Run every check in the foreground and wait for it. Give a slow one a longer time
 
 When a review asked for changes, address **every** finding under its Changes: make the change, or, when a finding is wrong, leave the code and say why in `build.md`. Optional findings are your call; note each one you skip. Re-run the focused tests after the fixes.
 
+Don't count on the review running again after you: check each fix yourself, against the finding and in the code around it, before you report. `build.md`'s Review findings is what a ticket's fixes are checked from in the final review: give every Changes finding its line there.
+
+**When the prompt asks you to add to the review the user is shown** (the Fix step, a bug fix), add one `## Changed since this review` section at the end of that file, or extend the one you added before. One line per finding or note you acted on: what was asked, what you changed (`file:line`), or why you left it. Change nothing above it: the review stays as its author wrote it.
+
 ## 5. When the ticket waits on the owner
 
 Stop for the owner only when all three hold:
@@ -98,7 +102,7 @@ What now works, in a few lines, and the main parts changed.
 Each command run and its result (`npx vitest related src/a.ts`: 12 passed), and each acceptance criterion with how it was checked.
 
 ## Review findings
-(A fix round only.) Each finding, by file:line, and what was done about it.
+(A fix round only.) Each Changes finding, by its number and file:line: what was done about it and where, or why it was left.
 
 ## Owner decisions
 (Only when the owner was asked.) The question, their answer in their words, and what it changed.
@@ -109,4 +113,8 @@ Readings taken where the ticket was silent, anything not done, and known issues.
 
 ## 8. Report
 
-Call `report_outcome` on the `cockpit` MCP server (`mcp__cockpit__report_outcome`) with a one-line summary ("Ticket 03 built: failed steps pause the run; 6 tests added"). When the step's opening message names outcomes, give one: `DONE` when the work is built, `BLOCKED` when you stopped for the owner ("Ticket 01 waits on the owner: may the engine use `unsafe` to make a surface?").
+Call `report_outcome` on the `cockpit` MCP server (`mcp__cockpit__report_outcome`) with a one-line summary ("Ticket 03 built: failed steps pause the run; 6 tests added"). When the step's opening message names outcomes, give one of those:
+
+- `FIXED`, when it is offered and the round answered a review that asked for changes (the review file starts with `OUTCOME: CHANGES`, also when the owner answered a question on the way) or the user's notes from Ship (`gate-ship.md`). The run goes on without another review.
+- `DONE` when the work is built, in every other case. An answer to a question the reviewer raised (`OUTCOME: BLOCKED`) is `DONE`: it gets its review.
+- `BLOCKED` when you stopped for the owner ("Ticket 01 waits on the owner: may the engine use `unsafe` to make a surface?").

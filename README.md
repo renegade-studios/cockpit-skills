@@ -34,10 +34,10 @@ No issue tracker and no pull requests. Work lives in your repo as a backlog, one
 |---|---|---|
 | **planner** | Questions ideas, writes specs, splits work, diagnoses bugs | Opus, medium effort |
 | **implementer** | Builds each ticket test-first and fixes what reviews find | Sonnet, medium effort |
-| **reviewer** | Reviews every change for correctness | Opus, high effort |
-| **smell-checker** | Reviews the finished branch for code smells | Sonnet, medium effort |
+| **ticket-reviewer** | Reviews each ticket once, before it merges | Sonnet, high effort |
+| **reviewer** | Reviews the finished branch, or the bug fix, before you ship it | Opus, high effort |
 
-A cheap implementer works well when the tickets are specific and the reviewer is strong. Step up the implementer for work that designs new core shape.
+A cheap implementer works well when the tickets are specific and the reviewer is strong: it checks what the ticket reviews found was really fixed. Step up the ticket-reviewer when you'd rather catch more before tickets build on each other. Step up the implementer for work that designs new core shape.
 
 ## The workflows
 
@@ -62,10 +62,10 @@ Small, clear things don't need a workflow: ask any session to add them, and `bac
 `/cockpit:workflow:backlog-2-shipped`. Builds what's ready.
 
 1. **Pick items**: lists the ready items on your branch as it is on the remote and asks which to build, flagging blockers and stale items, then marks them `building` there with your name, so nobody else picks them.
-2. **Implement**: each item is built test-first on its own branch, reviewed, fixed if needed and merged into the run's branch. Items that don't block each other build at the same time. An item that turns on a decision only you can make stops at **Owner decision** (**you**) with the question, the options and a recommendation, and builds on from your answer.
-3. **Final review**: the whole branch, for correctness and for smells.
-4. **Fix**: what Final review or you asked for, then Final review looks again.
-5. **Ship**: **you**.
+2. **Implement**: each item is built test-first on its own branch, reviewed once, fixed if needed and merged into the run's branch. Items that don't block each other build at the same time. An item that turns on a decision only you can make stops at **Owner decision** (**you**) with the question, the options and a recommendation, and builds on from your answer.
+3. **Final review**: the whole branch, once, for correctness and smells, and whether the fixes each item's review asked for were made.
+4. **Fix**: what Final review or you asked for. Nothing reviews it again.
+5. **Ship**: **you**, with the review and what Fix changed after it.
 6. **Merge**: merges into your branch, marks the items `done` and pushes. Rejecting at Ship puts them back to `ready` instead. A claim a crashed run left behind can be taken over: ask Pick items for it by number.
 
 ### Idea 2 Shipped
@@ -78,8 +78,8 @@ Small, clear things don't need a workflow: ask any session to add them, and `bac
 
 1. **Diagnose**: asks how to make it happen, reproduces it with a failing test, finds the root cause and commits the test. A bug no test can hold gets a repro script in the run folder instead. If it can't reproduce the bug, it says what would help and stops rather than guessing.
 2. **Implement**: makes that test pass, at the cause.
-3. **Code review**: checks the cause is gone, not just the symptom, and that the test (or the repro script) failed before the fix.
-4. **Ship**: **you**.
+3. **Code review**: checks the cause is gone, not just the symptom, and that the test (or the repro script) failed before the fix. It runs once; Implement fixes what it finds.
+4. **Ship**: **you**, with the review and what changed after it.
 5. **Merge**: merges the fix into your branch and pushes.
 
 Want more in a run, such as your full test suites or screenshots before shipping? Ask any session to adapt a workflow with `write-workflow`.
@@ -101,7 +101,7 @@ Each skill does one step's job. Four are for you to call from the chat.
 | **Build** | `implement` | Builds one ticket test-first, or fixes a diagnosed bug. |
 | | `diagnose` | Reproduces a bug with a failing test, or a script when no test can, and finds its root cause. |
 | | `resolve-merge` | Re-merges a lane after a conflict, keeping both sides. |
-| **Review** | `code-review` | Reviews a change for correctness, or for smells only. |
+| **Review** | `code-review` | Reviews a ticket or fix for correctness, or a finished branch for correctness and smells. |
 | **Chat** | `airworthy` | Checks a repo is ready to fly the workflows, once. |
 | | `backlog-add` | Adds an item to the backlog, no workflow needed. |
 | | `write-workflow` | Writes a new workflow with you, or adapts one of these. |

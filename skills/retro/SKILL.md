@@ -21,7 +21,7 @@ Run the script beside this skill: `sh tally.sh <project>/.cockpit/runs [<since>]
 - **rework**: a lane's review sent the ticket back and Implement changed something.
 - **stalled**: it was sent back with nothing new to review, which is a lane waiting on the owner, not a defect. Keep the two apart in everything you report.
 - **resolve**: a lane's merge conflicted.
-- **fix**: Final review sent the branch to Fix.
+- **fix**: Final review sent the branch to Fix (once at most, in runs since it became a single pass).
 - **gates**, **notes**, **asked**: where the user stepped in (Request changes at a gate, a note to a lane) and where a lane stopped to ask them.
 - **failures**: failure gates the user answered, by step (`land:2` is a landing merge that failed twice and was retried).
 - **end**: how the run ended, from Cockpit's own record. With no record it is a guess ending in `?`; check those (`picks.txt` against later runs, `git log` on the base).
@@ -33,13 +33,14 @@ Tell the user the totals in a few lines ("42 runs, 130 tickets: 61 sent back by 
 ## 3. Read where the tally points
 Search across every run before you open single files: one `grep` or `awk` per kind of file, over all the run folders, covers more runs for less than reading a sample. Pull the section you want (a review's Changes, a build's Left) and count what repeats. Then open files in the most troubled runs, and a few clean ones to know what a clean run looks like. The kinds of file, most telling first:
 
-- **Rounds sent back**: when a review sends work back, Cockpit keeps that round's files in `rounds/<step>-<n>/` (`lanes/*/rounds/review-1/review-code.md`, `rounds/final-review-1/final-review-code.md` and `-smell.md`). Their Changes are what cost a round. The same files outside `rounds/` are the last round only.
+- **Rounds sent back**: when a review sends work back, Cockpit keeps that round's files in `rounds/<step>-<n>/` (`lanes/*/rounds/review-1/review-code.md`, and in older runs `rounds/final-review-1/final-review-code.md` and `-smell.md`). Their Changes are what cost a round. The same files outside `rounds/` are the last round only.
+- `final-review.md`: the one review of the whole branch. Its Changes are what sent it to Fix, its Lane findings say which ticket findings were still **open** after Implement's fix, and Changed since this review is what Fix did.
 - `fix.md` and a lane's `build.md` (Review findings, Left): what was done about the findings, and the readings taken where the ticket was silent.
 - `lanes/*/resolve.md`: the files that conflicted.
 - **The user's corrections**, in their words: `gate-*.md` (Request changes at a gate) and `lanes/*/note-N.md` (a note sent to a lane while it ran).
 - **Questions put to the user**: `lanes/*/question.md`, and the answer in `gate-decide.md` or the build's Owner decisions.
 - `diagnosis.md` (Not the cause, Also noticed), and `spec.md`'s Open questions.
-- **Run-wide files in a scoped retro.** Final review and Fix (`final-review-*.md`, `fix.md`, `rounds/final-review-N/`) cover the whole branch. In a run where every lane is in scope, they count in full. In a mixed run, take a finding only when its `file:line` is in a file a scoped lane changed (the lane's `build.md` and reviews name them), and report the run's Fix rounds as shared, never as the scope's own.
+- **Run-wide files in a scoped retro.** Final review and Fix (`final-review.md`, in older runs `final-review-*.md`, `fix.md`, `rounds/final-review-N/`) cover the whole branch. In a run where every lane is in scope, they count in full. In a mixed run, take a finding only when its `file:line` is in a file a scoped lane changed (the lane's `build.md` and reviews name them), and report the run's Fix rounds as shared, never as the scope's own.
 - Transcripts (`transcript-*.md`) are large: search them for one thing (the repo's test or type-check command and how it exited, a message from the user mid-step) and never read one whole. A bare failed `ls` or `cat` of a file that isn't there yet is not trouble.
 
 ## 4. Find the patterns

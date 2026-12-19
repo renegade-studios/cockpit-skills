@@ -3,9 +3,10 @@ format: 1
 name: cockpit
 description: Cockpit's own workflows and skills, around a backlog kept in the repo. Idea 2 Backlog preflights an idea into a spec and backlog items; Backlog 2 Shipped builds, reviews and merges the items you pick; Idea 2 Shipped does both in one run; Bug 2 Shipped reproduces, diagnoses and fixes a bug. Every skill is one step's job.
 
-# Idea 2 Backlog names only `planner`; Bug 2 Shipped names all but `smell-checker`; Backlog 2 Shipped and Idea 2 Shipped name all four (§9.5).
+# Idea 2 Backlog names only `planner`; Bug 2 Shipped names all but `ticket-reviewer`; Backlog 2 Shipped and Idea 2 Shipped name all four (§9.5).
+# `ticket-reviewer` reviews each ticket once; `reviewer` reviews the finished change, so it is the one to keep strong.
 roles:
   planner: { suggest: { provider: claude, model: opus, effort: medium } }
   implementer: { suggest: { provider: claude, model: sonnet, effort: medium } }
+  ticket-reviewer: { suggest: { provider: claude, model: sonnet, effort: high } }
   reviewer: { suggest: { provider: claude, model: opus, effort: high } }
-  smell-checker: { suggest: { provider: claude, model: sonnet, effort: medium } }
