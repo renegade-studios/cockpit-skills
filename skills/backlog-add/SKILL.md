@@ -11,7 +11,7 @@ You add one or more items to the backlog straight from the conversation. Use thi
 ## 1. Read
 The format, in `format.md` beside the `backlog-items` skill. The backlog itself goes through the backlog script, `backlog.sh` in that skill's folder (`<this skill's folder>/../backlog-items/backlog.sh`, `<script>` below), which knows where items live: `sh <script> list <base>` prints the items on the base, one tab-separated line each (number, status, kind, area, blockedBy, added, slug, title, claim, needs, spec), and `sh <script> show <base> <number>` prints one. Read the items this overlaps or depends on, and enough code to name where the change goes. A `building` item is claimed by a run (neither ready nor done): leave it as it is.
 
-The base is the branch the checkout is on (`git symbolic-ref --short HEAD`), not the remote's default: a project checked out on `beta` files to `beta`.
+Get the base with `sh <script> base`: a session in its own Cockpit worktree files to the original branch that Cockpit recorded when it made the worktree. Other checkouts file to their own branch, so a project checked out on `beta` files to `beta`. If the command refuses, report its message and file nothing.
 
 ## 2. Ask only what you must
 If the person's words leave the behaviour unclear, ask one short question. Otherwise write it. Set `status: ready` when it's clear enough to build, `idea` when it isn't, and say why in the item.

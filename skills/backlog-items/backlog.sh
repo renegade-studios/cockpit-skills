@@ -7,6 +7,10 @@
 # Plain sh that runs on macOS too. Call it with sh (a package copy is read-only and not executable),
 # from inside the project's checkout or the run worktree, with the remote named origin:
 #
+#   sh backlog.sh base
+#     Prints the checkout's branch, or the original branch saved by Cockpit for a session worktree.
+#     Refuses a detached HEAD or a session worktree whose original branch is not recorded.
+#
 #   sh backlog.sh list <base>
 #     Fetches <base> and prints the items on origin/<base>, one line each, by number, tab-separated:
 #       number  status  kind  area  blockedBy  added  slug  title  claim  needs  spec
@@ -62,8 +66,9 @@
 #     with it. Does nothing when the run has no picks.txt.
 #
 #   sh backlog.sh done <run folder>
-#     Marks the items in <run folder>/picks.txt done in the current checkout (the merge being made):
-#     status done, a done: date, no claim; commits that and pushes nothing, so the caller lands the
+#     Refuses a merged tree with duplicate item numbers before marking anything. Marks the items in
+#     <run folder>/picks.txt done in the current checkout (the merge being made): status done, a done:
+#     date, no claim; commits that and pushes nothing, so the caller lands the
 #     merge and the marks in one push. Prints "NNN not on the base: not marked done" for an item that
 #     isn't there.
 #
@@ -543,12 +548,37 @@ cmd_release() {
   exit 1
 }
 
+cmd_base() {
+  [ $# = 0 ] || usage
+  branch=$(git symbolic-ref -q HEAD) || { echo "The checkout is on a detached HEAD" >&2; exit 1; }
+  branch=${branch#refs/heads/}
+  case $branch in
+    cockpit/session-????????)
+      if [ "$(git rev-parse --git-dir)" != "$(git rev-parse --git-common-dir)" ]; then
+        base=$(git config --local --get "branch.$branch.cockpitBase") || base=
+        [ -n "$base" ] || { echo "The session worktree has no recorded base branch" >&2; exit 1; }
+        branch=$base
+      fi ;;
+  esac
+  printf '%s\n' "$branch"
+}
+
 cmd_done() {
   [ $# = 1 ] || usage
   folder=$(abs "${1%/}")
   picks=$folder/picks.txt
   [ -f "$picks" ] || { echo "No picks.txt in $folder: nothing to mark done" >&2; exit 1; }
   cd "$(git rev-parse --show-toplevel)" || exit 1
+  files=$(git ls-tree -r --name-only HEAD "$dir/") || exit 1
+  printf '%s\n' "$files" | awk -v prefix="$dir/" '
+    index($0, prefix) == 1 && substr($0, length(prefix) + 1) ~ /^[0-9]+-[^/]*[.]md$/ {
+      number = substr($0, length(prefix) + 1); sub(/-.*/, "", number)
+      n = number + 0
+      if (n in seen) { print "Duplicate backlog number " number ": " seen[n] " and " $0; clash = 1 }
+      else seen[n] = $0
+    }
+    END { if (clash) exit 1 }
+  ' || exit 1
   today=$(date +%F)
   marked= missed=
   while read -r f; do
@@ -577,6 +607,7 @@ cmd_done() {
 op=$1
 [ $# -gt 0 ] && shift
 case $op in
+  base) cmd_base "$@" ;;
   list) cmd_list "$@" ;;
   show) cmd_show "$@" ;;
   add) cmd_add "$@" ;;

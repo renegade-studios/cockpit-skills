@@ -225,7 +225,7 @@ steps:
         git checkout -q --detach "origin/$base"
         git merge --no-ff --no-edit -m "Merge $branch into $base" "$branch" ||
           { echo "Conflicts merging $branch into $base:"; git diff --name-only --diff-filter=U; git merge --abort; exit 1; }
-        # Marks the picked items done in a commit on top of the merge. It pushes nothing: the merge and the marks go in the one push below.
+        # Refuses duplicate backlog numbers in the merged tree, then marks the picked items done. It pushes nothing: the merge and the marks go in the one push below.
         sh "$backlog" done "$folder"
         if git push -q origin "HEAD:$base"; then break; fi
         [ "$try" = 3 ] && exit 1

@@ -3,7 +3,7 @@
 # remotes with two clones (Ann's and Bob's) under a temporary folder, which it removes. It never
 # touches this repo's own remote. Plain sh, like the script.
 #
-#   sh tests/backlog-test.sh [--posix-awk]
+#   sh tests/backlog-test.sh [--posix-awk | --worktree-base]
 #
 # --posix-awk runs every awk as gawk --posix, to catch what a macOS awk wouldn't take.
 # The workflow steps are read out of workflows/*.yaml and run as Cockpit runs them: each variable
@@ -161,10 +161,74 @@ bl() { out=$(cd "$1" && shift && sh "$BL" "$@" 2>&1); }
 
 # The worktree is on the branch, clean, and not mid-merge.
 clean_on() {
-  [ "$(git -C "$1" symbolic-ref -q --short HEAD)" = "$2" ] &&
+  [ "$(git -C "$1" symbolic-ref -q HEAD)" = "refs/heads/$2" ] &&
     [ -z "$(git -C "$1" status --porcelain --untracked-files=no)" ] &&
     ! git -C "$1" rev-parse -q --verify MERGE_HEAD >/dev/null
 }
+
+# ---------------------------------------------------------------------------------------------
+echo "# filing from a session worktree"
+fresh
+git -C "$A" checkout -q -b development
+git -C "$A" push -q origin development
+git -C "$A" tag development
+bl "$A" base
+check "a plain checkout resolves a branch with a same-named tag" same "$out" development
+session=cockpit/session-12345678
+sessiontree=$W/session
+git -C "$A" worktree add -q -b "$session" "$sessiontree" refs/heads/development
+git -C "$A" tag "$session"
+git -C "$A" config --local "branch.$session.cockpitBase" development
+git -C "$A" checkout -q main
+bl "$A" base
+check "a plain checkout files to its own branch" same "$out" main
+if bl "$sessiontree" base; then ok "resolves a session worktree's base"; else no "resolves a session worktree's base" "$out"; fi
+base=$out
+check "the worktree keeps its original base" same "$out" development
+mkdir -p "$W/draft"
+mkitem "$W/draft/004-filed.md" 004 filed ready Filed
+if bl "$sessiontree" add "$base" --push "$W/draft/004-filed.md"; then ok "files using the resolved base"; else no "files using the resolved base" "$out"; fi
+check "the item landed on development" git --git-dir="$W/remote.git" cat-file -e development:docs/backlog/004-filed.md
+check "main has no copy" sh -c '! git --git-dir="$1" cat-file -e main:docs/backlog/004-filed.md 2>/dev/null' sh "$W/remote.git"
+check "session branch is unchanged" clean_on "$sessiontree" "$session"
+git -C "$sessiontree" config --local --unset "branch.$session.cockpitBase"
+if bl "$sessiontree" base; then no "a session with no recorded base refuses" "$out"; else ok "a session with no recorded base refuses"; fi
+check "explains the missing original base" has "$out" "no recorded base branch"
+git -C "$A" checkout -q -b cockpit/session-87654321
+bl "$A" base
+check "a plain checkout with a session-shaped branch files there" same "$out" cockpit/session-87654321
+git -C "$A" checkout -q --detach HEAD
+if bl "$A" base; then no "a detached checkout refuses" "$out"; else ok "a detached checkout refuses"; fi
+echo "# Merge rejects duplicate backlog numbers"
+for wf in backlog-2-shipped idea-2-shipped; do
+  fresh
+  bl "$A" claim main "$W/runs/duplicate" 1
+  git -C "$A" fetch -q && git -C "$A" checkout -q -b cockpit/duplicate origin/main
+  mkitem "$A/docs/backlog/004-mine.md" 004 mine ready Mine
+  git -C "$A" add docs/backlog && git -C "$A" commit -q -m "Ann's item"
+  (
+    cd "$B" && git pull -q && mkitem docs/backlog/004-other.md 004 other ready Other &&
+      git add docs/backlog && git commit -q -m "Bob's item" && git push -q origin main
+  )
+  before=$(tip)
+  if step "$A" "$wf" land run cockpit/duplicate "$W/runs/duplicate"; then no "$wf refuses the duplicate number" "$out"; else ok "$wf refuses the duplicate number"; fi
+  check "names the run's item" has "$out" "docs/backlog/004-mine.md"
+  check "names the base's item" has "$out" "docs/backlog/004-other.md"
+  check "the base is untouched" same "$(tip)" "$before"
+  check "the run's branch is still clean" clean_on "$A" cockpit/duplicate
+  git -C "$A" rm -q docs/backlog/004-mine.md
+  mkitem "$A/docs/backlog/005-mine.md" 005 mine ready Mine
+  mkdir -p "$A/docs/backlog/specs"
+  echo spec > "$A/docs/backlog/specs/004-mine.md"
+  git -C "$A" add docs/backlog && git -C "$A" commit -q -m "Renumber the item"
+  if step "$A" "$wf" land run cockpit/duplicate "$W/runs/duplicate"; then ok "$wf can retry with distinct numbers"; else no "$wf can retry with distinct numbers" "$out"; fi
+  check "the run's item landed" has "$(basefiles)" "005-mine.md"
+  check "the picked item was marked done" has "$(onbase docs/backlog/001-alpha.md)" "status: done"
+done
+if [ "$1" = --worktree-base ]; then
+  echo "$pass passed, $fails failed"
+  [ "$fails" = 0 ]; exit $?
+fi
 
 # ---------------------------------------------------------------------------------------------
 echo "# list and show"
