@@ -49,7 +49,7 @@ A workflow that builds backlog items claims them on the base (`status: building`
 
 ## Order and routing
 - Steps run in document order. Each flows to the next unless its outcome is routed.
-- `on:` maps an outcome to a later step (a skip) or an earlier one (a loop). A loop from an agent step or a group needs `max:` (`{ to: build, max: 2 }`); a route out of a gate doesn't. Hitting `max` raises a gate.
+- `on:` maps an outcome to a later step (a skip) or an earlier one (a loop). A loop from an agent step or a group needs `max:` (`{ to: build, max: 2 }`); a route out of a gate doesn't. Hitting `max` raises a gate: a used-up loop never goes on by itself. For "check once more, then go on whatever it finds", don't loop: put the second check and a second fix step after the first, in order, as Re-check and Fix again are in Backlog 2 Shipped.
 - `end` finishes the run there (`REJECT: end`). Not inside a fan-out.
 
 ## Step types (the keys decide)
@@ -82,4 +82,4 @@ Any other value is an error, `WebFetch` too: a step reads a public page with `cu
 `{{run.folder}}`, `{{run.branch}}` (the integration branch), `{{run.base}}` (the branch the run started from), `{{package.folder}}` (the folder of the package the workflow is in, at the run's commit: a read-only copy of its `skills/` only, so call a script there with `sh`), `{{project.path}}`, `{{<step>.outcome}}`, `{{<step>.file}}` (its first written file), `{{<step>.files}}`, `{{<step>.answer}}`, `{{<step>.title}}`, `{{<step>.preface}}`; inside a fan-out `{{item.id}}`, `{{item.slug}}`, `{{item.title}}`, `{{item.file}}`, `{{item.branch}}` and `{{lane.folder}}`. In a `run:` command each variable is quoted as one shell word. Step keys are a letter then letters, digits, `-` or `_`; `run`, `project`, `item`, `lane` and `end` are reserved.
 
 ## Skills a step can use
-Any installed skill, by `<skillset>:skill:<id>` (for example `cockpit:skill:implement`). The `cockpit` skillset has `design-intake`, `preflight`, `write-spec`, `to-tickets`, `backlog-items`, `backlog-pick`, `implement`, `code-review` (correctness; correctness and smells for a branch as a whole; smells only when the prompt asks for nothing else), `diagnose` and, for chat, `backlog-add`, `airworthy` and this one. A skill reports its outcome with `report_outcome`; review skills also start their file with `OUTCOME: PASS` or `OUTCOME: CHANGES`.
+Any installed skill, by `<skillset>:skill:<id>` (for example `cockpit:skill:implement`). The `cockpit` skillset has `design-intake`, `preflight`, `write-spec`, `to-tickets`, `backlog-items`, `backlog-pick`, `implement`, `code-review` (correctness; correctness and smells for a branch as a whole; a re-check of the commits a fix step added; smells only when the prompt asks for nothing else), `diagnose` and, for chat, `backlog-add`, `airworthy` and this one. A skill reports its outcome with `report_outcome`; review skills also start their file with `OUTCOME: PASS` or `OUTCOME: CHANGES`.

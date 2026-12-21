@@ -602,6 +602,14 @@ bl "$A" claim main "$runs/rT" 1
 printf '[\n  { "id": "01", "item": "001", "slug": "alpha", "title": "Alpha", "blockedBy": [], "file": "tickets/01-alpha.md" }\n]\n' > "$runs/rT/tickets.json"
 out=$(COCKPIT_STORE=$root/nostore sh "$repo/skills/retro/tally.sh" "$runs" --lanes)
 check "to the item's area" sh -c 'printf "%s\n" "$1" | grep -q "rT	01	001	ui"' sh "$out"
+fixes() { COCKPIT_STORE=$root/nostore sh "$repo/skills/retro/tally.sh" "$runs" | awk -F '\t' '$2 == "rT" { print $8 }'; }
+check "a run with no final review has no Fix round" same "$(fixes)" 0
+printf 'OUTCOME: CHANGES\n' > "$runs/rT/final-review.md"
+check "a final review that asked for changes is one" same "$(fixes)" 1
+printf 'OUTCOME: PASS\n' > "$runs/rT/recheck.md"
+check "a re-check that passed adds none" same "$(fixes)" 1
+: > "$runs/rT/fix-again.md"
+check "Fix again is one more" same "$(fixes)" 2
 
 # ---------------------------------------------------------------------------------------------
 echo "# an existing backlog, unchanged (this repo's own docs/backlog)"

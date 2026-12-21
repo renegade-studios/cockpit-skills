@@ -40,9 +40,9 @@ Run every check in the foreground and wait for it. Give a slow one a longer time
 
 When a review asked for changes, address **every** finding under its Changes: make the change, or, when a finding is wrong, leave the code and say why in `build.md`. Optional findings are your call; note each one you skip. Re-run the focused tests after the fixes.
 
-Don't count on the review running again after you: check each fix yourself, against the finding and in the code around it, before you report. `build.md`'s Review findings is what a ticket's fixes are checked from in the final review: give every Changes finding its line there.
+Don't count on a review to catch a fix that breaks something: check each fix yourself, against the finding and in the code around it, before you report. A ticket's fix round goes on to Merge, and `build.md`'s Review findings is what its fixes are checked from in the final review: give every Changes finding its line there. The Fix step's commits get one re-check, of those commits against the findings and your account of them; what Fix again changes after that re-check goes to the user unreviewed.
 
-**When the prompt asks you to add to the review the user is shown** (the Fix step, a bug fix's `FIXED` round), add one `## Changed since this review` section at the end of that file, or extend the one you added before. One line per finding or note you acted on: what was asked, what you changed (`file:line`), or why you left it. Change nothing above it: the review stays as its author wrote it.
+**When the prompt asks you to add to the review the user is shown** (the Fix and Fix again steps, a bug fix's `FIXED` round), add a section at the end of that file under the heading the prompt gives (`## Changed since this review` when it gives none). When the file already ends with a section of yours under that heading, extend it; otherwise start a new one at the end, also when an earlier one sits higher up, so the file reads in the order things happened. One line per finding or note you acted on: what was asked, what you changed (`file:line`), or why you left it. Change nothing above it: the review, and a re-check added below it, stay as their authors wrote them. Commit your fixes before you report: the re-check reads the commits since the review.
 
 ## 5. When the ticket waits on the owner
 
@@ -76,7 +76,7 @@ The option you would take, and why. Approve at the gate takes this one. When you
 Where you looked for an answer already given.
 ```
 
-Write `build.md` as usual with the wait under Left, and report `BLOCKED` (step 8). The lane stops at a gate that shows the owner `question.md`; the other lanes carry on. When the step's opening message doesn't offer `BLOCKED` (the Fix step, a bug fix), put the question under Left instead and lead your summary with it.
+Write `build.md` as usual with the wait under Left, and report `BLOCKED` (step 8). The lane stops at a gate that shows the owner `question.md`; the other lanes carry on. When the step's opening message doesn't offer `BLOCKED` (the Fix steps, a bug fix), put the question under Left instead and lead your summary with it.
 
 **The answer comes back to this session** as your next message:
 

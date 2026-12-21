@@ -96,7 +96,8 @@ steps:
           FAIL: { to: implement, max: 1 }
 
   # One pass over the whole branch: correctness, smells, whether each lane's fixes answered its review
-  # and whether its conflict resolutions kept both sides, which no lane reviews again. It runs once: Fix goes on to Ship.
+  # and whether its conflict resolutions kept both sides, which no lane reviews again. It runs once:
+  # what Fix changes for it is looked at by Re-check, which reads those commits and not the branch.
   final-review:
     name: Final review
     role: reviewer
@@ -109,8 +110,8 @@ steps:
       PASS: ship
       CHANGES: fix
 
-  # Fixes what Final review or Ship's Request changes found, on the integration branch. Nothing reviews
-  # it after, so it adds what it changed to the end of the review, the file Ship shows.
+  # Fixes what Final review or Ship's Request changes found, on the integration branch, and adds what it
+  # changed to the end of the review, the file Ship shows. Re-check looks at its commits next.
   fix:
     name: Fix
     role: implementer
@@ -118,13 +119,43 @@ steps:
     reads: [final-review.md, spec.md, gate-ship.md]
     writes: [fix.md]
     outcomes: [DONE]
-    prompt: This round fixes the integration branch `{{run.branch}}` as a whole, not a ticket. Fix what `{{run.folder}}/final-review.md` asks for and, when it exists, the user's notes in `{{run.folder}}/gate-ship.md`, against `{{run.folder}}/spec.md`. Write what you changed to `{{run.folder}}/fix.md`, and add it under `## Changed since this review` at the end of `{{run.folder}}/final-review.md`, which Ship shows the user.
+    prompt: This round fixes the integration branch `{{run.branch}}` as a whole, not a ticket. Fix what `{{run.folder}}/final-review.md` asks for and, when it exists, the user's notes in `{{run.folder}}/gate-ship.md`, against `{{run.folder}}/spec.md`. Commit the fixes. Write what you changed to `{{run.folder}}/fix.md`, and add it under `## Changed since this review` at the end of `{{run.folder}}/final-review.md`, which Ship shows the user. A re-check reads your commits and that account next.
+
+  # One look at what Fix changed, and only that: its commits since the review, against the review's
+  # findings and Fix's own account. Not a second final review: it reads no more of the branch than those
+  # commits touch, so it costs a fraction of one. It runs once for each Fix round: PASS goes to Ship, and
+  # CHANGES to Fix again, which goes to Ship. No route comes back here but through Ship, so the run
+  # can't loop without the user. A review step starts a fresh session each time, which is the cheap way
+  # to read a small diff: the final review's session would bring the whole branch back with it.
+  recheck:
+    name: Re-check
+    role: reviewer
+    skill: cockpit:skill:code-review
+    reads: [final-review.md, fix.md, gate-ship.md]
+    writes: [recheck.md]
+    outcomes: [PASS, CHANGES]
+    prompt: Re-check what Fix changed on the integration branch `{{run.branch}}`, and only that, the commits since the head that the last `Range:` line in `{{run.folder}}/final-review.md` names. Say of each Changes finding of the last review in that file, and of each of the user's notes in `{{run.folder}}/gate-ship.md` when Fix answered those, whether it is fixed, rightly left or open, against Fix's account at the end of that file, and check that those commits broke nothing around them. Don't review the branch again. Write the re-check to `{{run.folder}}/recheck.md` and add it to the end of `{{run.folder}}/final-review.md`, which Ship shows the user.
+    on:
+      PASS: ship
+      CHANGES: fix-again
+
+  # Reached only from Re-check's CHANGES. A step of its own, not a round of Fix, so that it flows on to
+  # Ship: a loop back through Fix would end at the loop-limit gate once its max was used up. Nothing
+  # reviews it, and its heading in the file Ship shows says so.
+  fix-again:
+    name: Fix again
+    role: implementer
+    skill: cockpit:skill:implement
+    reads: [recheck.md, final-review.md, fix.md, spec.md]
+    writes: [fix-again.md]
+    outcomes: [DONE]
+    prompt: This round fixes what the re-check of the fixes found on the integration branch `{{run.branch}}`, not a ticket. Fix every Changes finding of `{{run.folder}}/recheck.md` and nothing else; `{{run.folder}}/fix.md` says what Fix changed before you. Commit the fixes. Write what you changed to `{{run.folder}}/fix-again.md`, and add it under `## Changed since the re-check, not reviewed` at the end of `{{run.folder}}/final-review.md`, which Ship shows the user. Nothing reviews this round, so check each fix yourself, in the code around it too.
 
   ship:
     name: Ship
     gate: approval
     shows: final-review.md
-    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? What Fix changed, when it ran, is at the end of the review; nothing has reviewed those fixes.'
+    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? When Fix ran, the review is followed by what it changed and by the re-check of those changes. What comes after the last re-check, under "Changed since the re-check, not reviewed", has not been reviewed.'
     on:
       CHANGES: fix
       REJECT: release

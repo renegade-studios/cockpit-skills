@@ -35,7 +35,7 @@ No issue tracker and no pull requests. Work lives in your repo as a backlog, one
 | **planner** | Questions ideas, writes specs, splits work, diagnoses bugs | Opus, medium effort |
 | **implementer** | Builds each ticket test-first and fixes what reviews find | Sonnet, medium effort |
 | **ticket-reviewer** | Reviews each ticket once, before it merges | Sonnet, high effort |
-| **reviewer** | Reviews the finished branch, or the bug fix, before you ship it | Opus, high effort |
+| **reviewer** | Reviews the finished branch and re-checks what Fix changed for it, or reviews the bug fix, before you ship it | Opus, high effort |
 
 A cheap implementer works well when the tickets are specific and the reviewer is strong: it checks what the ticket reviews found was really fixed. Step up the ticket-reviewer when you'd rather catch more before tickets build on each other. Step up the implementer for work that designs new core shape.
 
@@ -64,9 +64,10 @@ Small, clear things don't need a workflow: ask any session to add them, and `bac
 1. **Pick items**: lists the ready items on your branch as it is on the remote and asks which to build, flagging blockers and stale items, then marks them `building` there with your name, so nobody else picks them.
 2. **Implement**: each item is built test-first on its own branch, reviewed once, fixed if needed and merged into the run's branch. Items that don't block each other build at the same time; when two change the same thing, the one that merges second goes back to its own agent, which resolves the conflict keeping both. An item that turns on a decision only you can make stops at **Owner decision** (**you**) with the question, the options and a recommendation, and builds on from your answer.
 3. **Final review**: the whole branch, once, for correctness and smells, whether the fixes each item's review asked for were made, and whether resolved conflicts kept both sides.
-4. **Fix**: what Final review or you asked for. Nothing reviews it again.
-5. **Ship**: **you**, with the review and what Fix changed after it.
-6. **Merge**: merges into your branch, marks the items `done` and pushes. Rejecting at Ship puts them back to `ready` instead. A claim a crashed run left behind can be taken over: ask Pick items for it by number.
+4. **Fix**: what Final review or you asked for.
+5. **Re-check**: one look at what Fix changed, and only that: was each finding fixed, and did the fixes break anything around them? If it finds something, **Fix again** fixes that and the run goes to you without another check.
+6. **Ship**: **you**, with the review, what Fix changed, what the re-check found, and anything changed after it, marked as not reviewed.
+7. **Merge**: merges into your branch, marks the items `done` and pushes. Rejecting at Ship puts them back to `ready` instead. A claim a crashed run left behind can be taken over: ask Pick items for it by number.
 
 ### Idea 2 Shipped
 
