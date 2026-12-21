@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: A review step of a Cockpit run. Reviews a change for what the step prompt asks, one ticket or fix for correctness, a finished branch for correctness and smells together, or code smells only, writes the review file the prompt names and reports PASS or CHANGES, or BLOCKED when only the owner's decision stands between the change and a pass.
+description: A review step of a Cockpit run. Reviews a change for what the step prompt asks, one ticket or fix for correctness, a finished branch for correctness and smells together, the commits Fix added after that review, or code smells only, writes the review file the prompt names and reports PASS or CHANGES, or BLOCKED when only the owner's decision stands between the change and a pass.
 disable-model-invocation: false
 ---
 
@@ -14,17 +14,19 @@ The step prompt says which:
 
 - **Correctness** (the default; a ticket or a bug fix): does the change do what the spec and the ticket ask, and does it work?
 - **Final review**, when the prompt asks for a branch as a whole, for correctness and code smells: correctness, then smells, then whether the lanes' review findings were addressed and their merge conflicts resolved with both sides kept, all in one review file.
+- **Re-check**, when the prompt asks you to re-check what Fix changed: the commits Fix added since the last review, against that review's findings, and nothing else of the branch.
 - **Smells only**, when the prompt asks for code smells and nothing else: is the change well made? Correctness is another reviewer's job here; leave it alone.
 
-Expect this to be the change's only review (a bug fix gets one more after its first changes): Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
+Expect this to be the change's only review (a bug fix gets one more after its first changes, and what Fix changes after a final review gets a re-check of those commits alone): Implement or Fix acts on your findings and the run moves on. So name everything that must change now, and say it concretely enough to fix without you.
 
 ## 2. Find the change
 
 - A ticket's change is the work on the current branch: its commits since it left the branch it was made from (`git merge-base HEAD <that branch>`; the prompt names it) plus anything uncommitted.
 - A branch "as a whole" (the final review) is the diff from its merge-base with the base the prompt names to its tip.
-- Check the range resolves and isn't empty before reviewing. An empty change is a finding of its own: report `CHANGES` with "Nothing to review on <range>".
+- A re-check's change is the commits since the last review: from the head that the last `Range:` line in the review file names (the final review's the first time; after a later Fix round, that of your earlier re-check, added below it) to the tip of the branch.
+- Check the range resolves and isn't empty before reviewing. An empty change is a finding of its own: report `CHANGES` with "Nothing to review on <range>". A re-check differs: Fix may rightly have left every finding, so with no commits you judge its reasons and write "no commits" in the range.
 
-Note the range and the commit list; the review names them.
+Note the range and the commit list; the review names them. Name both ends of the range by commit hash, not by branch: a re-check starts from the head you name.
 
 ## 3. Review
 
@@ -48,6 +50,18 @@ Note the range and the commit list; the review names them.
 Believe the code, not the note. A later lane may have moved the lines, so look for the problem, not the line number.
 
 **The lanes' conflicts** (a final review). A lane whose merge conflicted resolved it unreviewed and wrote `resolve.md`; with no such file there is nothing to check. For each one, look at the files it lists as they are on this branch, with `git show <merge commit>` for what the resolution itself changed, and check that what each ticket wanted there still holds: no behaviour, test or caller of either side dropped or undone, and no reference left to a number it renamed. Each conflicted file is **both kept** or **a side lost**, which goes under Changes too. A "Couldn't resolve" means the user settled that merge by hand: check it the same way.
+
+**A re-check.** Fix's commits went in unreviewed, and yours is the one look they get. It is not a second final review: its cost should follow the size of those commits, not of the branch. Read, and no further than you need:
+
+1. The Changes of the last review in the review file: the final review's, or after a later Fix round those of your earlier re-check below it. With them, the user's notes in `gate-ship.md` when Fix's last section answers those.
+2. Fix's account: the last `## Changed since …` section of that file, and `fix.md` (`fix-again.md` after a second fix).
+3. `git diff <range>`, and enough of the code around each hunk to know it works.
+
+Each finding and each note is **fixed**, **rightly left** or **open**, as for the lanes' findings above: believe the code, not the note. Then look at what else those commits did: a caller, a test or a behaviour beside a fix that it broke, or a change nobody asked for, goes under Changes. An open finding goes under Changes too, saying what is still wrong.
+
+That is the whole review. Don't read the branch's diff, the tickets or the lanes' files; open `spec.md` only for a finding that turns on it. Raise nothing about code these commits didn't touch, and no smells: a re-check has no Optional section.
+
+Its checks are narrow too, and run by name: each test the review named as failing, each test the commits added or changed, and the tests of the files in the range (their own test modules), with the repo's focused-test command filtered to those. Never a package's or the workspace's whole suite: the final review ran the wide checks on all but these commits, and a re-check that repeats them costs more than the fixes did.
 
 When you do review a change again (a bug fix came back, the owner answered a question and Implement built on it, or the workflow loops back), your earlier review's findings come first: check each one was addressed.
 
@@ -83,7 +97,7 @@ Changes an Implement round can still make go under Changes as usual; the owner's
 
 An answered question is settled. When `gate-decide.md` or Owner decisions in `build.md` holds the answer, review the change against it; a part the owner chose to leave undecided, and the build left out and named under Left, is not a finding. Report `BLOCKED` again only for a new question.
 
-When the step's opening message doesn't offer `BLOCKED` (a final review, a bug fix), report `CHANGES` and put the question first under Changes.
+When the step's opening message doesn't offer `BLOCKED` (a final review, a re-check, a bug fix), report `CHANGES` and put the question first under Changes.
 
 **Checks you run.** Run only the focused checks the repo's agent docs name for a change (the type check and the tests related to the changed files), never a whole suite; the build step has run what it needed, and `build.md` says what. Run each check in the foreground and wait for it. The review ends in the turn it starts: write the file and report before you stop, and never end a turn to wait on work in the background, since a step ends with its turn.
 
@@ -115,6 +129,26 @@ Mode: correctness (or final, or smells). Range: `<base>..<head>`, <n> commits. A
 ```
 
 Every finding gives the file and line, the problem and what to change. **Changes** holds what must change before this ships; **Optional** what would be better but needn't block. Leave a section out when it is empty.
+
+A re-check is shorter, and names its result under the title, since its first line is left out of the copy the user reads:
+
+```markdown
+OUTCOME: PASS
+
+# Re-check of the fixes · <the branch>
+Mode: re-check. Result: PASS (or CHANGES). Range: `<head of the last review>..<head>`, <n> commits, all Fix's. Against: the Changes of `final-review.md`, `fix.md`.
+
+## Findings
+Each Changes finding of the last review, and each note of the user's, as one line: <finding 1: the problem in a few words>: fixed, rightly left (<why>) or open.
+
+## Changes
+1. `src/runs/engine.ts:142`: <an open finding, or what a fix broke>. → <what to change>.
+
+## Checked
+- <the tests and checks you ran, and how they ended>.
+```
+
+Then add it, without its first line, to the end of the review the user is shown, changing nothing above it: `{ echo; sed 1d recheck.md; } >> final-review.md`, with the paths the prompt gives. Fix's answer to your Changes goes to the user unreviewed, so make each one plain enough to fix without you.
 
 The outcome is `BLOCKED` when the change waits on the owner (the review then has a `## Waiting on the owner` section above Changes: the question in one line, and `question.md`). Otherwise it is `CHANGES` when Changes has any finding, else `PASS`.
 

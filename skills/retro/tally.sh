@@ -20,8 +20,9 @@
 #   stalled   times it was sent back with nothing new to review: the review covered no commits, or
 #             the same commits as the round before. Usually a lane waiting on the owner, not a defect.
 #   resolve   lanes whose merge conflicted (a + marks one the agent couldn't settle)
-#   fix       times Final review sent the branch to Fix: a round each in older runs, else 1 when
-#             final-review.md starts with OUTCOME: CHANGES. Run-wide: a * means the run also has
+#   fix       times a review sent the branch to Fix: a round each in older runs, else 1 when
+#             final-review.md starts with OUTCOME: CHANGES, and 1 more when the re-check of those
+#             fixes sent it to Fix again (fix-again.md). Run-wide: a * means the run also has
 #             lanes outside --area, so these rounds are shared with them.
 #   gates     gates the user answered with Request changes (spec, items, ship, decide, ...)
 #   notes     notes the user sent to a lane while it ran (note-N.md)
@@ -180,6 +181,8 @@ for dir in "$runs"/*/; do
   fix=$(dirs "$dir"/rounds/final-review-*/)
   # One final review, never run again, leaves no round: its first line says whether Fix ran for it.
   if [ "$fix" = 0 ] && head -n 1 "$dir/final-review.md" 2>/dev/null | grep -q '^OUTCOME: *CHANGES'; then fix=1; fi
+  # The re-check of Fix's commits asked for changes: Fix again ran.
+  if [ -f "$dir/fix-again.md" ]; then fix=$((fix + 1)); fi
   shown=$tickets
   if [ -n "$areas" ] && [ "$tickets" != "$all" ]; then shown="$tickets/$all" fix="$fix*"; fi
 
