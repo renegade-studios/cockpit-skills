@@ -29,6 +29,7 @@ Map the idea as a **design tree**: each decision opens the decisions that hang o
 - Use the session's question card (your `AskUserQuestion` tool) when the answer is a pick between options; plain text when it needs the user's words.
 - Be **relentless**: vague words get a precise term proposed ("by 'job' do you mean the run or one of its steps?"); a claim about how the code works gets checked against the code, and a contradiction is put to the user; edge cases get a concrete scenario ("two runs end in the same second: what does the overview show?").
 - When the user uses a term that clashes with the glossary or an ADR, say so at once and ask which holds.
+- When a generic noun (action, event, status, type) would mean two things in this idea, **qualify** it with the concept that owns it: "step status", not "status". Where it means only one thing, leave it bare.
 - After each answer, recompute the frontier and ask the next question. Never ask a question whose answer depends on one still open.
 
 Decisions belong to the user; put each one to them and wait. Keep going until the frontier is empty: every branch visited, nothing silently assumed. Then state the idea as you now understand it in a few lines and ask the user to confirm it.
