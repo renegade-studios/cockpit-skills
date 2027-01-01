@@ -45,7 +45,7 @@ steps:
     name: Ship
     gate: approval
     shows: review-code.md
-    prompt: 'Ship the fix on `{{run.branch}}`: merge it into `{{run.base}}`? What changed after the last review, if anything, is at its end; nothing has reviewed that. The diagnosis is in `diagnosis.md`.'
+    prompt: 'Ship the fix on `{{run.branch}}`: merge it into `{{run.base}}`? The top of the review says where the fix stands now. What changed after the last review, if anything, is at its end; nothing has reviewed that. The diagnosis is in `diagnosis.md`.'
     on:
       CHANGES: implement
       REJECT: end

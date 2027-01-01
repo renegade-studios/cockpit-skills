@@ -604,10 +604,12 @@ out=$(COCKPIT_STORE=$root/nostore sh "$repo/skills/retro/tally.sh" "$runs" --lan
 check "to the item's area" sh -c 'printf "%s\n" "$1" | grep -q "rT	01	001	ui"' sh "$out"
 fixes() { COCKPIT_STORE=$root/nostore sh "$repo/skills/retro/tally.sh" "$runs" | awk -F '\t' '$2 == "rT" { print $8 }'; }
 check "a run with no final review has no Fix round" same "$(fixes)" 0
-printf 'OUTCOME: CHANGES\n' > "$runs/rT/final-review.md"
-check "a final review that asked for changes is one" same "$(fixes)" 1
+printf 'OUTCOME: PASS\n' > "$runs/rT/final-review.md"
+check "a final review that passed is none" same "$(fixes)" 0
+: > "$runs/rT/fix.md"
+check "a final review that Fix answered is one" same "$(fixes)" 1
 printf 'OUTCOME: PASS\n' > "$runs/rT/recheck.md"
-check "a re-check that passed adds none" same "$(fixes)" 1
+check "a re-check that passed adds none, though it set the review's first line to PASS" same "$(fixes)" 1
 : > "$runs/rT/fix-again.md"
 check "Fix again is one more" same "$(fixes)" 2
 

@@ -109,7 +109,7 @@ Write the file the prompt names. Its first line is the outcome, exactly `OUTCOME
 OUTCOME: CHANGES
 
 # Code review · <ticket NN: Title, or the branch>
-Mode: correctness (or final, or smells). Range: `<base>..<head>`, <n> commits. Against: `<ticket file>`, `<spec.md>`.
+Mode: correctness (or final, or smells). Result: CHANGES (or PASS, or BLOCKED). Range: `<base>..<head>`, <n> commits. Against: `<ticket file>`, `<spec.md>`.
 
 ## Changes
 1. `src/runs/engine.ts:142`: <the problem, concretely>. → <what to change>.
@@ -128,9 +128,9 @@ Mode: correctness (or final, or smells). Range: `<base>..<head>`, <n> commits. A
 - <what was looked at and holds up>, one line each, so the reader knows what passed.
 ```
 
-Every finding gives the file and line, the problem and what to change. **Changes** holds what must change before this ships; **Optional** what would be better but needn't block. Leave a section out when it is empty.
+Every finding gives the file and line, the problem and what to change. **Changes** holds what must change before this ships; **Optional** what would be better but needn't block. Leave a section out when it is empty. The Result under the title repeats the first line: in the file the user is shown, a re-check later sets the first line to its own verdict, and the Result is what keeps yours.
 
-A re-check is shorter, and names its result under the title, since its first line is left out of the copy the user reads:
+A re-check is shorter:
 
 ```markdown
 OUTCOME: PASS
@@ -148,7 +148,21 @@ Each Changes finding of the last review, and each note of the user's, as one lin
 - <the tests and checks you ran, and how they ended>.
 ```
 
-Then add it, without its first line, to the end of the review the user is shown, changing nothing above it: `{ echo; sed 1d recheck.md; } >> final-review.md`, with the paths the prompt gives. Fix's answer to your Changes goes to the user unreviewed, so make each one plain enough to fix without you.
+Then add it, without its first line, to the end of the review the user is shown, changing nothing in the sections above it: `{ echo; sed 1d recheck.md; } >> final-review.md`, with the paths the prompt gives.
+
+Then make the top of that file say where the branch stands now. The user reads the top first, and takes an old `OUTCOME: CHANGES` there to mean work is still waiting. Set the file's first line to your outcome, and put one `**Now:**` paragraph on line 3, between blank lines, in place of the one there when there is one. It says, in a sentence or two of plain words, your verdict and the commit it is of, what the reviews before you asked for and what became of it, and what is still waiting:
+
+```markdown
+OUTCOME: PASS
+
+**Now:** passed the re-check at `5b1cf49`. The first review asked for 1 change; Fix made it and the 4 optional ones. Nothing is waiting.
+
+# Code review · <the branch>
+```
+
+After a re-check with Changes: "**Now:** the re-check of `5b1cf49` asks for 2 changes: 1 of the first review's 3 is still open, and a fix broke a test. Fix again is next."
+
+Fix's answer to your Changes goes to the user unreviewed, so make each one plain enough to fix without you.
 
 The outcome is `BLOCKED` when the change waits on the owner (the review then has a `## Waiting on the owner` section above Changes: the question in one line, and `question.md`). Otherwise it is `CHANGES` when Changes has any finding, else `PASS`.
 

@@ -230,7 +230,7 @@ steps:
     name: Ship
     gate: approval
     shows: final-review.md
-    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? When Fix ran, the review is followed by what it changed and by the re-check of those changes. What comes after the last re-check, under "Changed since the re-check, not reviewed", has not been reviewed.'
+    prompt: 'Ship `{{run.branch}}`: merge it into `{{run.base}}` and mark the items done? The top of the review says where the branch stands now. When Fix ran, the review is followed by what it changed and by the re-check of those changes. What comes after the last re-check, under "Changed since the re-check, not reviewed", has not been reviewed.'
     on:
       CHANGES: fix
       REJECT: release
